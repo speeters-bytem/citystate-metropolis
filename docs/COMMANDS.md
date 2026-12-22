@@ -18,22 +18,24 @@ The coordinates in the examples come from one city. Use your own.
 
 | Field | Works on | Effect |
 |---|---|---|
-| `allowLoan` | `add_road`, `zone`, `zone_row`, `add_bus_line`, `add_props` | `true` allows a price above the balance; the game then borrows. Without it the command is refused |
-| `quote` | `zone`, `zone_row`, `add_bus_line` | `true` reports the price and builds nothing |
-| `maxCost` | `zone`, `zone_row` | Refuses a higher price |
+| `allowLoan` | `add_road`, `zone`, `zone_row`, `add_bus_line`, `add_props`, `expand_service` | `true` allows a price above the balance; the game then borrows. Without it the command is refused |
+| `quote` | `add_road`, `zone`, `zone_row`, `add_bus_line`, `expand_service` | `true` reports the price and builds nothing |
+| `maxCost` | `zone`, `zone_row`, `expand_service` | Refuses a higher price |
 
 The price of a road is estimated from its length for the loan check, and charged exactly after it is built.
 
+A `quote` for a road or an expansion is refused when it costs more than the balance, unless the command has `allowLoan`.
+
 ## Overview
 
-| Roads | Lots and parks | Traffic and buses | Other |
+| Roads | Lots, parks and services | Traffic and buses | Other |
 |---|---|---|---|
 | [`add_road`](#add_road) | [`zone`](#zone) | [`set_signals`](#set_signals) | [`set_tax`](#set_tax) |
 | [`remove_road`](#remove_road) | [`zone_row`](#zone_row) | [`inspect_junction`](#inspect_junction) | [`probe`](#probe) |
 | [`move_junction`](#move_junction) | [`remove_lot`](#remove_lot) | [`set_lanes`](#set_lanes) | [`export`](#export) |
 | [`set_road_curve`](#set_road_curve) | [`add_props`](#add_props) | [`add_bus_line`](#add_bus_line) | [`set_speed`](#set_speed) |
 | | [`remove_props`](#remove_props) | [`remove_bus_line`](#remove_bus_line) | [`move_fund`](#move_fund) |
-| | | [`rethink_trips`](#rethink_trips) | [`repay_loan`](#repay_loan) |
+| | [`expand_service`](#expand_service), [`set_funding`](#set_funding) | [`rethink_trips`](#rethink_trips) | [`repay_loan`](#repay_loan) |
 
 ## Roads
 
@@ -45,7 +47,7 @@ The price of a road is estimated from its length for the loan check, and charged
 | `width` | no | 6, 12 (default), 18 or 24 metres |
 | `style` | no | A style of that width, default 0. See [road styles](DATA.md#road-styles) |
 | `startHandle`, `endHandle` | no | Bezier handles for a curve. Give both, or neither for a straight road |
-| `allowLoan` | no | See [money](#rules-for-every-command) |
+| `quote`, `allowLoan` | no | See [money](#rules-for-every-command) |
 
 ```json
 [
@@ -56,7 +58,7 @@ The price of a road is estimated from its length for the loan check, and charged
 
 An end given as `[x, z]` takes the height of the junction or road it lands on, so it connects there. Landing in the middle of a road splits that road.
 
-Returns `mid`, `length`, `bridge`, `tunnel` and `cost`.
+Returns `mid`, `length`, `bridge`, `tunnel` and `cost`. With `quote` it returns only `length` and `quote`. That price is for a road on the ground: it does not include a bridge, and does not check whether the road can be built there.
 
 ### remove_road
 
@@ -109,7 +111,7 @@ Services in Early Access v1.2: `Elementary`, `HighSchool`, `University`, `Hospit
 ]
 ```
 
-Returns `settings`, `roadPoint`, `lots` and `cost`. With `quote` it returns `quote` and `planned` instead of `lots`.
+Returns `settings`, `roadPoint`, `lots` and `cost`. With `quote` it returns `quote` and `planned` instead of `lots`. For a service it also returns `jobs`, and `monthly`: what the building costs every month when all its jobs are filled.
 
 - Homes and businesses are built when there is demand. Services are built at once.
 - The game picks the building, and may pick another one the next time. Set `maxCost` when the price matters.
@@ -162,6 +164,42 @@ Removes **every** placed prop within `radius` metres of `at`, also those the pla
 ```json
 [{"type": "remove_props", "at": [1043, -692], "radius": 2}]
 ```
+
+## Services
+
+Both commands need a service building with its center within 5 m of `at`. Use `center` from `lots.json`, which also has the `capacity`, `monthlyCost` and `funding` of each service building.
+
+### expand_service
+
+Adds floors to a service building, as the Expand button in the game does. That gives more places without the fixed monthly cost of a second building.
+
+| Field | Required | Meaning |
+|---|---|---|
+| `at` | yes | The center of the building |
+| `quote`, `maxCost`, `allowLoan` | no | See [money](#rules-for-every-command) |
+
+```json
+[{"type": "expand_service", "at": [1396.14, -447.27], "quote": true}]
+```
+
+| Result | Meaning |
+|---|---|
+| `floors`, `capacity` | Before and after, as `[now, then]` |
+| `price` | What the expansion costs |
+| `extraMonthly` | An estimate of the extra cost per month |
+| `staffed` | The part of the jobs that is filled now. A building short of staff gains little from more floors |
+
+The game charges the price itself, so it is not in `charged` in `results.json`, and the option "Charge the city budget" does not change it. An expansion is refused when the building is at its largest or still under construction.
+
+### set_funding
+
+Sets the funding slider of one service building. Cost and quality both follow it. `percent` is 0 to 100, or the range of the slider in your version of the game. Power, water and waste have no funding of their own. Not tested in the game yet.
+
+```json
+[{"type": "set_funding", "at": [1396.14, -447.27], "percent": 90}]
+```
+
+Returns `was`, and `monthly`: what the building costs per month now.
 
 ## Junctions
 

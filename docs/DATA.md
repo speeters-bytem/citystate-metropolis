@@ -47,7 +47,7 @@ The game's city scores, from 0 to 100, higher is better: `QoL` (quality of life)
 
 ### budget
 
-`balance`, `monthlyCashFlow`, `totalTaxRevenue`, `totalExpenses`, `roadsUpkeep`, `debtTotal`, `fund` (the sovereign fund), `gdp` and `inflationRate` (percent).
+`balance`, `monthlyCashFlow`, `totalTaxRevenue`, `totalExpenses`, `roadsUpkeep`, `debtTotal`, `fund` (the sovereign fund), `wageIndex` (service costs are multiplied by it), `gdp` and `inflationRate` (percent).
 
 ### estates
 
@@ -185,7 +185,9 @@ Each branch has `road` (index), `from` (a point `[x, z]` in the direction of tha
 | `estate` | See [building types](#building-types) |
 | `service` | The service, or `None` |
 | `state` | Such as `Constructing`, `Built`, `Upgrading` or `AbandonedLowDemand` |
-| `residents`, `jobs`, `workers` | People who live there, places to work, people who work there |
+| `residents`, `jobs`, `workers` | People who live there (for a service: its users), places to work, people who work there |
+| `capacity` | Places in a service building with its present staff. `null` for other lots |
+| `monthlyCost`, `funding` | What a service building costs per month, and its funding in percent. `null` for other lots |
 | `floors`, `cells` | Height, and `[width, depth]` in cells of 6 m |
 | `road` | Index of the road it is reached by |
 | `landValue`, `airQuality`, `quietness`, `security`, `qualityOfLife`, `commute`, `shopsNearby`, `productivity`, `health`, `education`, `nature`, `environment` | The game's values for this lot. Higher is better |

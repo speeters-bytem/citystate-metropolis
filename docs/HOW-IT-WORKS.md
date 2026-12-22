@@ -41,6 +41,7 @@ Any language that can read and write JSON files will do. `send` in [bridge.py](.
 | `Transit.cs` | Bus lines, through the game's line tool, and `rethink_trips` |
 | `Props.cs` | Trees, benches and other props |
 | `Junctions.cs` | Lights, signs and lanes |
+| `Services.cs` | Expanding and funding service buildings, and their monthly cost |
 | `Money.cs` | Game speed, the sovereign fund, the loan, and the pause before the money runs out |
 | `bridge.py` | The client |
 | `check.py` | Finds overloaded services and weak neighbourhoods in the exported files |
@@ -53,6 +54,7 @@ Building and changing roads, removing lots, and placing and removing props use `
 
 - **Zoning** drives the game's own zoning tool. That tool follows the mouse, so the mod holds the cursor position and keeps the player's tools closed while a lot is placed. The game's own checks and prices apply.
 - **Bus lines** call private methods of the game's line tool. When one is missing, the command is refused with a message.
+- **Expanding a service** calls a private method of the game's building window. When it is missing, the command is refused with a message.
 - **Signals and lanes** set the same data as the game's own editors.
 - **Exports** read many of the game's own fields. If one is renamed, the mod must be built again, and perhaps changed.
 

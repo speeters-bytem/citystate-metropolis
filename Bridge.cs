@@ -260,6 +260,8 @@ namespace ClaudeBridge
                 case "set_speed": Money.SetSpeed(command, data, out error); break;
                 case "move_fund": Money.MoveFund(command, data, out error); break;
                 case "repay_loan": Money.Repay(command, data, out error); break;
+                case "expand_service": Services.Expand(LotAt(command), command, Budget._.balance, !mod.settings.chargeBudget || ((bool?)command["allowLoan"] ?? false), data, out error); break;
+                case "set_funding": Services.SetFunding(LotAt(command), command, data, out error); break;
                 case "add_bus_line": AddBusLine(command, data, out error); break;
                 case "rethink_trips": Transit.RethinkTrips(command, data, out error); break;
                 case "remove_bus_line": Transit.RemoveLine(command, out error); break;
@@ -294,6 +296,13 @@ namespace ClaudeBridge
 
             error = Unaffordable(command, start, startHandle, endHandle, end, UpkeepRate(width, style));
             if (error != null) return;
+            if ((bool?)command["quote"] ?? false)
+            {
+                float length = Utils.CalculateBezierLength2DGeminiSample(start, startHandle, endHandle, end, 32);
+                data["length"] = R(length);
+                data["quote"] = R((float)(length * UpkeepRate(width, style) * Budget.ROAD_COST));
+                return;
+            }
             if (!SGModEdit.TryAddRoad(start, startHandle, endHandle, end, width, (byte)style, out SGModEdit.Road added, out error)) return;
             Vector3 middle = SGModEdit.PointOn(added, 0.5f);
             SGModEdit.Commit();
@@ -385,6 +394,14 @@ namespace ClaudeBridge
 
         void RemoveLot(JObject command, Dictionary<string, object> data, out string error)
         {
+            LotUnit nearest = LotAt(command);
+            if (nearest == null) { error = "No lot has its center within 5 m of that point."; return; }
+            double cost = Bulldozer.DemolitionCost(nearest);
+            if (SGModEdit.TryRemoveLot(nearest, out error)) Charge(cost, data);
+        }
+
+        LotUnit LotAt(JObject command)
+        {
             Vector3 at = Point(command["at"], "at", 0);
             LotUnit nearest = null;
             float best = 5;
@@ -397,9 +414,7 @@ namespace ClaudeBridge
                 best = distance;
                 nearest = lot;
             }
-            if (nearest == null) { error = "No lot has its center within 5 m of that point."; return; }
-            double cost = Bulldozer.DemolitionCost(nearest);
-            if (SGModEdit.TryRemoveLot(nearest, out error)) Charge(cost, data);
+            return nearest;
         }
 
         void AddProps(JObject command, Dictionary<string, object> data, out string error)
@@ -608,7 +623,7 @@ namespace ClaudeBridge
                 scores = new[] { Indicator.QoL, Indicator.LandValue, Indicator.Traffic, Indicator.Commute, Indicator.Health, Indicator.Education, Indicator.Employment, Indicator.Productivity, Indicator.Security, Indicator.Pollution, Indicator.Wealth }
                     .ToDictionary(indicator => indicator.ToString(), indicator => N(World.GetIndicator(indicator))),
                 speed = MainInterface._.gameSpeed, alarm = Money.alarm,
-                budget = new { fund = budget.reservesTotal, roadsUpkeep = budget.roadsUpkeep, budget.balance, budget.monthlyCashFlow, budget.totalTaxRevenue, budget.totalExpenses, budget.debtTotal, budget.gdp, budget.inflationRate },
+                budget = new { fund = budget.reservesTotal, wageIndex = N(budget.WageIndex()), roadsUpkeep = budget.roadsUpkeep, budget.balance, budget.monthlyCashFlow, budget.totalTaxRevenue, budget.totalExpenses, budget.debtTotal, budget.gdp, budget.inflationRate },
                 estates = world.estateManager.estates.Where(estate => estate.maxDemand != 0 || estate.population != 0).Select(estate => new
                 {
                     type = estate.estate.ToString(), estate.demand, estate.maxDemand, estate.population, estate.taxRate, estate.taxIncome, estate.expenses
@@ -640,7 +655,8 @@ namespace ClaudeBridge
                     state = data.state.ToString(), data.residents, data.jobs, data.workers, floors = data.floorsReal, cells = new[] { data.xSize, data.zSize },
                     road = data.accessAllRoadsIndex, landValue = R(lot.realtime.landValue), airQuality = R(lot.realtime.airQuality), quietness = R(lot.realtime.quietness),
                     security = R(lot.realtime.security), qualityOfLife = R(lot.realtime.qualityOfLife), commute = R(lot.realtime.commuteWork), shopsNearby = R(lot.realtime.retailNearby),
-                    productivity = R(lot.realtime.productivity), data.health, education = R(data.education), nature = R(lot.realtime.parksNature), environment = R(lot.realtime.environment)
+                    productivity = R(lot.realtime.productivity), data.health, education = R(data.education), nature = R(lot.realtime.parksNature), environment = R(lot.realtime.environment),
+                    capacity = lot.rci == RCI.S ? N(lot.GetServiceCapacity()) : null, monthlyCost = lot.rci == RCI.S ? N(data.GetServiceCost(data.workers)) : null, funding = lot.rci == RCI.S ? (int?)data.budget : null
                 });
             }
             return new { protocol = 1, city, month = World._.totalMonths, World._.day, lots = list };

@@ -44,7 +44,7 @@ Without `stopOnError`, a refused command is reported and the next one still runs
 
 The first line has the status, how many commands were done and refused, and the amount charged. After it comes a line per refused command with the reason, and a line per zoning price, tax change and zoned lot.
 
-It does not print everything. The price of a bus line quote and the results of `inspect_junction`, `rethink_trips` and the park commands are only in `results.json`, in the folder that `path` shows.
+It does not print everything. The price of a bus line quote and the results of `inspect_junction`, `rethink_trips`, `expand_service`, `set_funding` and the park commands are only in `results.json`, in the folder that `path` shows.
 
 The exit code is 0 when every command was done. It is 1 when something was refused, or when the batch did not finish.
 
@@ -57,7 +57,7 @@ The exit code is 0 when every command was done. It is 1 when something was refus
 | `python check.py` | Lists services used above 120%, services with fewer than 70% of their jobs filled, and neighbourhoods with low scores |
 | `python check.py --all` | Lists every school, hospital, police station and neighbourhood |
 
-Both end with what each service costs per worker per month, and the users and places per kind of service. Capacity and costs are estimates, from rules read in Early Access v1.2. A neighbourhood is a square of about 200 m.
+Both end with what a building with 10 jobs costs per month for each kind of service, and the users and places per kind. Capacity comes from the game; the costs are estimates, from rules read in Early Access v1.2. A neighbourhood is a square of about 200 m.
 
 ## Another folder
 

@@ -2,7 +2,7 @@
 
 A code mod for Citystate Metropolis that lets an outside program, such as Claude, read a running city and build in it. The mod and the program exchange JSON files in a folder on your own PC. The mod opens no network connection.
 
-This is an unofficial, player-made mod. Version 0.5 was built and used with game version Early Access v1.2.
+This is an unofficial, player-made mod. Version 0.6 was built and used with game version Early Access v1.2.
 
 ## What it can do
 
@@ -10,6 +10,7 @@ This is an unofficial, player-made mod. Version 0.5 was built and used with game
 |---|---|---|
 | Roads | position, length, style, traffic flow | build, curve, move junctions, remove |
 | Lots | use, residents, jobs, land value, air quality and more | zone homes, shops, offices, industry and services; remove |
+| Services | capacity, users, monthly cost and funding per building | expand a building, set its funding |
 | Junctions | lights, signs, lanes | lights, signs, lane links |
 | Buses | users, buses and cost per line | add and remove lines, ask people to rethink their trip |
 | Parks | the props you can place, monthly upkeep | place and remove trees, benches and other props |
@@ -68,7 +69,7 @@ Without `"quote": true`, the same command builds the lot and charges the city. T
 ## Safety
 
 - **Any program that runs under your Windows account can send commands**, because the bridge is an ordinary folder. Turn off "Accept commands" in the mod's options to refuse all commands. The mod then only exports the city, and still pauses it when the money runs out.
-- **The bridge does not borrow by accident.** A lot, road or bus line that costs more than the balance is refused, unless the command has `"allowLoan": true`.
+- **The bridge does not borrow by accident.** A lot, road, bus line, park or expansion that costs more than the balance is refused, unless the command has `"allowLoan": true`.
 - **The game pauses before the money runs out.** At the start of a month, the mod pauses the game when the city loses money and the cash lasts less than three months. You can turn this off in the options.
 - **Plans belong to one loaded city.** The mod refuses commands that were planned for another city, or before the city was loaded again.
 

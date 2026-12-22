@@ -149,7 +149,7 @@ def main():
             if not r["ok"]:
                 print(f"  #{r['index']} {r.get('id', '')}: {r['error']}")
             elif "quote" in r:
-                print(f"  #{r['index']} {r.get('id', '')}: would cost {r['quote']:.0f} for {len(r['planned'])} lots {[p['cells'] + [p['floors']] for p in r['planned']]}")
+                print(f"  #{r['index']} {r.get('id', '')}: would cost {r['quote']:.0f}" + (f" for {len(r['planned'])} lots {[p['cells'] + [p['floors']] for p in r['planned']]}" if 'planned' in r else '') + (f", {r['monthly']:.0f} a month" if 'monthly' in r else '') + f"")
             elif "rate" in r:
                 print(f"  #{r['index']} {r.get('id', '')}: tax {r['was']:g}% to {r['rate']:g}%")
             elif r.get("lots"):

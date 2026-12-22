@@ -183,6 +183,13 @@ namespace ClaudeBridge
         // False: don't build. Either the price is refused (error is set), or the command only asked for it
         bool Accept(double cost, params LotUnit[] planned)
         {
+            if ((string)command["use"] == "S" && planned.Length == 1 && planned[0] != null)
+            {
+                LotUnit lot = planned[0];
+                int jobs = EstateUtils.Occupants(lot.estate, lot.data.floorsReal, lot.data.service, LotBuilding.CountInhabitedBlocks(lot, lot.estate, lot.data.floorsReal));
+                data["jobs"] = jobs;
+                data["monthly"] = Math.Round(Services.Monthly(lot.data.service, jobs));
+            }
             if ((bool?)command["quote"] ?? false)
             {
                 data["quote"] = Math.Round(cost, 2);
