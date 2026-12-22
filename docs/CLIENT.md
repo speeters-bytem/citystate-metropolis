@@ -44,7 +44,7 @@ Without `stopOnError`, a refused command is reported and the next one still runs
 
 The first line has the status, how many commands were done and refused, and the amount charged. After it comes a line per refused command with the reason, and a line per zoning price, tax change and zoned lot.
 
-It does not print everything. The price of a bus line quote and the result of `inspect_junction` are only in `results.json`, in the folder that `path` shows.
+It does not print everything. The price of a bus line quote and the results of `inspect_junction`, `rethink_trips` and the park commands are only in `results.json`, in the folder that `path` shows.
 
 The exit code is 0 when every command was done. It is 1 when something was refused, or when the batch did not finish.
 

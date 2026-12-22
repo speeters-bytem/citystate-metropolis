@@ -38,7 +38,8 @@ Any language that can read and write JSON files will do. `send` in [bridge.py](.
 |---|---|
 | `Bridge.cs` | The mod itself: options, reading commands, roads, taxes, terrain, exporting |
 | `Zoning.cs` | `zone` and `zone_row`, through the game's zoning tool |
-| `Transit.cs` | Bus lines, through the game's line tool |
+| `Transit.cs` | Bus lines, through the game's line tool, and `rethink_trips` |
+| `Props.cs` | Trees, benches and other props |
 | `Junctions.cs` | Lights, signs and lanes |
 | `bridge.py` | The client |
 | `mod.json` | The mod's name, version and id. The id also names the exchange folder, so do not change it |
@@ -46,7 +47,7 @@ Any language that can read and write JSON files will do. `send` in [bridge.py](.
 
 ## What can break after a game update
 
-Building and changing roads and removing lots use `SGModEdit`, the game's modding API. The rest goes further into the game:
+Building and changing roads, removing lots, and placing and removing props use `SGModEdit`, the game's modding API. The rest goes further into the game:
 
 - **Zoning** drives the game's own zoning tool. That tool follows the mouse, so the mod holds the cursor position and keeps the player's tools closed while a lot is placed. The game's own checks and prices apply.
 - **Bus lines** call private methods of the game's line tool. When one is missing, the command is refused with a message.

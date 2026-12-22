@@ -2,7 +2,7 @@
 
 A code mod for Citystate Metropolis that lets an outside program, such as Claude, read a running city and build in it. The mod and the program exchange JSON files in a folder on your own PC. The mod opens no network connection.
 
-This is an unofficial, player-made mod. Version 0.3 was built and used with game version Early Access v1.2.
+This is an unofficial, player-made mod. Version 0.4 was built and used with game version Early Access v1.2.
 
 ## What it can do
 
@@ -11,7 +11,8 @@ This is an unofficial, player-made mod. Version 0.3 was built and used with game
 | Roads | position, length, style, traffic flow | build, curve, move junctions, remove |
 | Lots | use, residents, jobs, land value, air quality and more | zone homes, shops, offices, industry and services; remove |
 | Junctions | lights, signs, lanes | lights, signs, lane links |
-| Buses | users, buses and cost per line | add and remove lines |
+| Buses | users, buses and cost per line | add and remove lines, ask people to rethink their trip |
+| Parks | the props you can place, monthly upkeep | place and remove trees, benches and other props |
 | Money | balance, cash flow, debt, demand and tax per group | tax rates |
 | Map | terrain heights | |
 

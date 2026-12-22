@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4 (2026-12-22)
+
+- Buses: `rethink_trips` asks people who are at home to choose between car and bus again, and counts why others don't take the bus.
+- Parks: `add_props` and `remove_props` for trees, benches and other props. **Not tested in the game yet.**
+- `state.json`: `propTypes` and `parksUpkeep`. `lots.json`: `nature` and `environment` per lot.
+- Best practices: lessons on traffic lights, bus lines, landfills and parks.
+
 ## 0.3 (2026-12-22)
 
 - Bus lines: `add_bus_line`, `remove_bus_line`, and `transit` in `state.json`.

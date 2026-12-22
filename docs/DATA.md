@@ -89,6 +89,20 @@ The load on `power`, `water` and `waste`. 1 is full capacity; above 1 is a short
 | `stops`, `length` | Number of stops, and length in metres |
 | `speed`, `cost`, `costPerUser` | The game's average speed, total cost and cost per passenger |
 
+### propTypes
+
+The props that [`add_props`](COMMANDS.md#add_props) can place.
+
+| Field | Meaning |
+|---|---|
+| `index`, `name` | Either one works as `prop` |
+| `size` | Width, height and depth in metres |
+| `weight` | How much it counts as nature, and how much upkeep it needs. Bigger props have a higher weight |
+
+Some names in Early Access v1.2: `ConcreteBench`, `PicnicTable`, `Playground`, `GazeboA`, `BambooSquare`, `Filler_PlantsA`.
+
+`parksUpkeep`, next to `propTypes`, is what all props cost per month.
+
 ### zoning
 
 | Field | Meaning |
@@ -172,7 +186,7 @@ Each branch has `road` (index), `from` (a point `[x, z]` in the direction of tha
 | `residents`, `jobs`, `workers` | People who live there, places to work, people who work there |
 | `floors`, `cells` | Height, and `[width, depth]` in cells of 6 m |
 | `road` | Index of the road it is reached by |
-| `landValue`, `airQuality`, `quietness`, `security`, `qualityOfLife`, `commute`, `shopsNearby`, `productivity`, `health`, `education` | The game's values for this lot. Higher is better |
+| `landValue`, `airQuality`, `quietness`, `security`, `qualityOfLife`, `commute`, `shopsNearby`, `productivity`, `health`, `education`, `nature`, `environment` | The game's values for this lot. Higher is better |
 
 ## results.json
 

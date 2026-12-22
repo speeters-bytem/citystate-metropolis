@@ -252,7 +252,10 @@ namespace ClaudeBridge
                 case "remove_lot": RemoveLot(command, data, out error); break;
                 case "set_tax": SetTax(command, data, out error); break;
                 case "add_bus_line": AddBusLine(command, data, out error); break;
+                case "rethink_trips": Transit.RethinkTrips(command, data, out error); break;
                 case "remove_bus_line": Transit.RemoveLine(command, out error); break;
+                case "add_props": AddProps(command, data, out error); break;
+                case "remove_props": Props.Remove(Point(command["at"], "at", 0), Math.Min((float?)command["radius"] ?? 2, 100), data, out error); break;
                 case "set_signals": Junctions.SetSignals(command, Anchor(command["at"], "at"), data, out error); break;
                 case "set_lanes": Junctions.SetLanes(command, Anchor(command["at"], "at"), data, out error); break;
                 case "inspect_junction": Junctions.Inspect(Anchor(command["at"], "at"), data, out error); break;
@@ -388,6 +391,14 @@ namespace ClaudeBridge
             if (nearest == null) { error = "No lot has its center within 5 m of that point."; return; }
             double cost = Bulldozer.DemolitionCost(nearest);
             if (SGModEdit.TryRemoveLot(nearest, out error)) Charge(cost, data);
+        }
+
+        void AddProps(JObject command, Dictionary<string, object> data, out string error)
+        {
+            JArray points = command["points"] as JArray ?? new JArray(command["at"]);
+            bool mayBorrow = !mod.settings.chargeBudget || ((bool?)command["allowLoan"] ?? false);
+            int placed = Props.Add(command, points.Select(point => Point(point, "points", null)).ToList(), Budget._.balance, mayBorrow, data, out error);
+            if (placed > 0) Charge(Props.Cost(placed), data);
         }
 
         void AddBusLine(JObject command, Dictionary<string, object> data, out string error)
@@ -593,7 +604,7 @@ namespace ClaudeBridge
                     type = estate.estate.ToString(), estate.demand, estate.maxDemand, estate.population, estate.taxRate, estate.taxIncome, estate.expenses
                 }).ToArray(),
                 utilities = new { power = N(MainInterface._.powerLoad), water = N(MainInterface._.waterLoad), waste = N(MainInterface._.wasteLoad) },
-                transit = Transit.Export(),
+                transit = Transit.Export(), propTypes = Props.Types(), parksUpkeep = budget.parksUpkeep,
                 zoning = new
                 {
                     missing = ZoningJob.Missing(),
@@ -619,7 +630,7 @@ namespace ClaudeBridge
                     state = data.state.ToString(), data.residents, data.jobs, data.workers, floors = data.floorsReal, cells = new[] { data.xSize, data.zSize },
                     road = data.accessAllRoadsIndex, landValue = R(lot.realtime.landValue), airQuality = R(lot.realtime.airQuality), quietness = R(lot.realtime.quietness),
                     security = R(lot.realtime.security), qualityOfLife = R(lot.realtime.qualityOfLife), commute = R(lot.realtime.commuteWork), shopsNearby = R(lot.realtime.retailNearby),
-                    productivity = R(lot.realtime.productivity), data.health, education = R(data.education)
+                    productivity = R(lot.realtime.productivity), data.health, education = R(data.education), nature = R(lot.realtime.parksNature), environment = R(lot.realtime.environment)
                 });
             }
             return new { protocol = 1, city, month = World._.totalMonths, World._.day, lots = list };

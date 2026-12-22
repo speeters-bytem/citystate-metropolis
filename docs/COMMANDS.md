@@ -18,7 +18,7 @@ The coordinates in the examples come from one city. Use your own.
 
 | Field | Works on | Effect |
 |---|---|---|
-| `allowLoan` | `add_road`, `zone`, `zone_row`, `add_bus_line` | `true` allows a price above the balance; the game then borrows. Without it the command is refused |
+| `allowLoan` | `add_road`, `zone`, `zone_row`, `add_bus_line`, `add_props` | `true` allows a price above the balance; the game then borrows. Without it the command is refused |
 | `quote` | `zone`, `zone_row`, `add_bus_line` | `true` reports the price and builds nothing |
 | `maxCost` | `zone`, `zone_row` | Refuses a higher price |
 
@@ -26,13 +26,14 @@ The price of a road is estimated from its length for the loan check, and charged
 
 ## Overview
 
-| Roads | Lots | Traffic and buses | Other |
+| Roads | Lots and parks | Traffic and buses | Other |
 |---|---|---|---|
 | [`add_road`](#add_road) | [`zone`](#zone) | [`set_signals`](#set_signals) | [`set_tax`](#set_tax) |
 | [`remove_road`](#remove_road) | [`zone_row`](#zone_row) | [`inspect_junction`](#inspect_junction) | [`probe`](#probe) |
 | [`move_junction`](#move_junction) | [`remove_lot`](#remove_lot) | [`set_lanes`](#set_lanes) | [`export`](#export) |
-| [`set_road_curve`](#set_road_curve) | | [`add_bus_line`](#add_bus_line) | |
-| | | [`remove_bus_line`](#remove_bus_line) | |
+| [`set_road_curve`](#set_road_curve) | [`add_props`](#add_props) | [`add_bus_line`](#add_bus_line) | |
+| | [`remove_props`](#remove_props) | [`remove_bus_line`](#remove_bus_line) | |
+| | | [`rethink_trips`](#rethink_trips) | |
 
 ## Roads
 
@@ -132,6 +133,36 @@ Removes the lot with its center within 5 m of `at`. Use `center` from `lots.json
 [{"type": "remove_lot", "at": [718, -1062]}]
 ```
 
+## Parks
+
+A park is a group of props: trees, benches, planters, a playground. The game counts each one as nature for the homes within about 250 m. These two commands are new in 0.4 and have not been tested in the game yet.
+
+### add_props
+
+| Field | Required | Meaning |
+|---|---|---|
+| `prop` | yes | A name or index from [`propTypes`](DATA.md#proptypes) in `state.json` |
+| `points` or `at` | yes | A list of points, or one point |
+| `rotation` | no | Degrees, the same for every prop in the command |
+| `allowLoan` | no | See [money](#rules-for-every-command) |
+
+```json
+[
+  {"type": "add_props", "prop": "ConcreteBench", "points": [[1040, -700], [1046, -700]], "rotation": 90},
+  {"type": "add_props", "prop": "Playground", "at": [1043, -692]}
+]
+```
+
+A prop costs 60, plus upkeep every month. Returns `placed`, `blocked` (the points where the game refused it), `monthlyUpkeep` and `cost`. You pay only for the props that were placed. The command is refused when none could be placed.
+
+### remove_props
+
+Removes **every** placed prop within `radius` metres of `at`, also those the player placed by hand. `radius` is 2 by default and at most 100. Returns `removed`. The bridge gives no refund.
+
+```json
+[{"type": "remove_props", "at": [1043, -692], "radius": 2}]
+```
+
 ## Junctions
 
 These commands need a real junction. A road end, a bend or a highway junction is refused. The game saves the settings with the city.
@@ -212,6 +243,30 @@ Returns `line` (its number), `price`, `length`, `stops` and `roads`. A quote ret
 ```json
 [{"type": "remove_bus_line", "line": 5777}]
 ```
+
+### rethink_trips
+
+People choose between car and bus when they start a job, and then rarely think about it again. This command asks people who are at home now to choose again, using the game's own method. Use it after adding a bus line.
+
+| Field | Meaning |
+|---|---|
+| `max` | How many people to ask in this command, 1 to 1000. Default 200, because each one costs the game some work |
+| `from` | Where to start in the list of people: the `next` of the previous result. Default 0 |
+
+```json
+[{"type": "rethink_trips", "max": 200, "from": 1400}]
+```
+
+| Result | Meaning |
+|---|---|
+| `asked`, `tookBus` | People who chose again, and how many of them now take the bus |
+| `alreadyOnBus` | They took the bus already |
+| `noStopNearHome`, `noStopNearWork` | They can't take the bus, because there is no stop within reach |
+| `busyNow` | They could, but are not at home now. Try again later |
+| `next`, `people` | Where the command stopped, and the length of the list. Repeat with `from` until `next` equals `people` |
+| `stops` | Bus stops in the city |
+
+The counts cover the part of the list this command went through. `send` does not print them; read `results.json`.
 
 ## Other
 

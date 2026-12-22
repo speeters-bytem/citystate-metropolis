@@ -59,6 +59,36 @@ namespace ClaudeBridge
             return cost;
         }
 
+        // People with a job rethink their trip only every 25 minutes or so of play. This asks those who are at home now to do it at once,
+        // with the game's own method, and tells why the others stay with their car. Repeat it to reach more of them
+        public static void RethinkTrips(JObject command, Dictionary<string, object> data, out string error)
+        {
+            error = null;
+            TrafficManager traffic = TrafficManager._;
+            int limit = Math.Min(Math.Max((int?)command["max"] ?? 200, 1), 1000), asked = 0, tookBus = 0, noStopHome = 0, noStopWork = 0, onRoad = 0, already = 0;
+            int first = Math.Max((int?)command["from"] ?? 0, 0), agent = first;
+            List<Vector2> stops = TrafficNetwork._.busStops.Select(stop => stop.position).ToList();
+            float reach = traffic.busStopWalkingReach;
+            bool Near(Vector3 home) => stops.Any(stop => Math.Abs(stop.x - home.x) + Math.Abs(stop.y - home.z) <= reach);
+            for (; agent < traffic.allAgents_nextAvailableIndex && asked < limit; agent++)
+            {
+                TrafficAgent person = TrafficManager.allAgents[agent];
+                if (person.householdType != 0 || person.commute == 2 || person.state == AgentState.Empty) continue;
+                if (!LotManager._.TryGetAgentHousehold(person, out LotHousehold household)) continue;
+                LotUnit home = LotManager._.GetLot(household.homeLotIndex), work = LotManager._.GetLot(household.workLotIndex);
+                if (home == null || work == null) continue;
+                if (household.transitUse == 1) { already++; continue; }
+                if (!Near(home.data.center)) { noStopHome++; continue; }
+                if (!Near(work.data.center)) { noStopWork++; continue; }
+                if (person.state != AgentState.Parked || !person.goingToWork) { onRoad++; continue; }
+                traffic.RefreshCommutePath(agent);
+                asked++;
+                if (home.data.households[person.householdIndex].transitUse == 1) tookBus++;
+            }
+            data["asked"] = asked; data["tookBus"] = tookBus; data["alreadyOnBus"] = already; data["noStopNearHome"] = noStopHome;
+            data["noStopNearWork"] = noStopWork; data["busyNow"] = onRoad; data["next"] = agent; data["people"] = traffic.allAgents_nextAvailableIndex; data["stops"] = stops.Count;
+        }
+
         public static void RemoveLine(JObject command, out string error)
         {
             TransitTool tool = Tool(out error);
