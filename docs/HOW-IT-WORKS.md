@@ -1,0 +1,68 @@
+# How it works
+
+[Back to the README](../README.md)
+
+## One batch, step by step
+
+1. The mod writes `state.json` and `lots.json`.
+2. The client reads them and writes `commands.json`.
+3. The mod looks for that file twice a second. It reads it, deletes it, and runs the commands one by one, with a few frames in between.
+4. The mod writes `results.json`, shows a message in the game, and exports the city again.
+
+The mod waits while the game saves or loads.
+
+## Writing your own client
+
+Any language that can read and write JSON files will do. `send` in [bridge.py](../bridge.py) is a complete example.
+
+`commands.json`:
+
+```json
+{
+  "batch": "167dad0db6fe",
+  "city": "93cc8a3aa1214fdaa76a3b9f81d843d2",
+  "stopOnError": false,
+  "commands": [{"type": "export"}]
+}
+```
+
+- `batch` is any id of your own. The results are yours when `results.json` has the same id and its `status` is not `running`.
+- `city` must be the value from the current `state.json`.
+- Write to a temporary file in the same folder and rename it to `commands.json`, so the mod never sees half a file.
+- Send one batch at a time. Wait for the results before you write the next.
+- The mod replaces its files while you may be reading them. Try again when a file is missing or locked for a moment.
+
+## Source files
+
+| File | Contents |
+|---|---|
+| `Bridge.cs` | The mod itself: options, reading commands, roads, taxes, terrain, exporting |
+| `Zoning.cs` | `zone` and `zone_row`, through the game's zoning tool |
+| `Transit.cs` | Bus lines, through the game's line tool |
+| `Junctions.cs` | Lights, signs and lanes |
+| `bridge.py` | The client |
+| `mod.json` | The mod's name, version and id. The id also names the exchange folder, so do not change it |
+| `ClaudeBridge.csproj` | Build and install |
+
+## What can break after a game update
+
+Building and changing roads and removing lots use `SGModEdit`, the game's modding API. The rest goes further into the game:
+
+- **Zoning** drives the game's own zoning tool. That tool follows the mouse, so the mod holds the cursor position and keeps the player's tools closed while a lot is placed. The game's own checks and prices apply.
+- **Bus lines** call private methods of the game's line tool. When one is missing, the command is refused with a message.
+- **Signals and lanes** set the same data as the game's own editors.
+- **Exports** read many of the game's own fields. If one is renamed, the mod must be built again, and perhaps changed.
+
+## Changing the mod
+
+`dotnet build -c Release` compiles without installing. To add a command, add a case to `Execute` in `Bridge.cs`, and set `error` to a clear reason when it is refused. Put anything the client needs to know in `data`. Then describe it in [Commands](COMMANDS.md).
+
+Code loads once per game start, so restart the game to try a change.
+
+## Known limits
+
+- There is no undo. Save the city first.
+- A road with lots along it cannot be widened.
+- Only bus lines, no other transit.
+- The timing of traffic lights is the game's.
+- The mod only works while a city is loaded, and with one city at a time.

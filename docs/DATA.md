@@ -1,0 +1,211 @@
+# Exported data
+
+[Back to the README](../README.md)
+
+`python bridge.py path` shows the folder with these files.
+
+| File | Written by | When |
+|---|---|---|
+| `state.json` | the mod | When a city is loaded, each game day, and after each batch |
+| `lots.json` | the mod | When a city is loaded, each game month, and after each batch |
+| `commands.json` | the client | When it sends a batch. The mod deletes it when it picks it up |
+| `results.json` | the mod | During and after each batch |
+
+Points are `[x, y, z]` in metres, where y is the height, unless this page says `[x, z]`.
+
+## state.json
+
+### General
+
+| Field | Meaning |
+|---|---|
+| `protocol` | Version of the file format, now 1 |
+| `city` | Identifies this loaded city. New each time a city is loaded |
+| `exportedAtUtc` | Real time of the export |
+| `gameVersion` | Version of the game |
+| `month`, `day` | Game time: months since the start, and the day of the month |
+| `acceptsCommands`, `chargesBudget` | The mod's two options |
+| `cursor` | The point on the ground under the mouse |
+| `terrains` | The map tiles, each with `min` (corner) and `size` |
+
+### stats
+
+| Field | Meaning |
+|---|---|
+| `population` | Residents |
+| `activeWorkforce`, `unemployedWorkforce` | People who can work, and those without a job |
+| `businessJobs`, `businessWorkers` | Jobs at businesses, and people working there |
+| `unemployment` | Percent |
+| `trafficHoursLost` | The game's number for time lost in traffic |
+| `demand`, `demandForecast` | The three gauges: `residential`, `commercial`, `industrial`. The commercial one adds shops and offices together |
+
+### scores
+
+The game's city scores, from 0 to 100, higher is better: `QoL` (quality of life), `LandValue`, `Traffic`, `Commute`, `Health`, `Education`, `Employment`, `Productivity`, `Security`, `Pollution` (higher is cleaner), `Wealth`.
+
+### budget
+
+`balance`, `monthlyCashFlow`, `totalTaxRevenue`, `totalExpenses`, `debtTotal`, `gdp` and `inflationRate` (percent).
+
+### estates
+
+One entry per building type that has demand or population.
+
+| Field | Meaning |
+|---|---|
+| `type` | See [building types](#building-types) |
+| `demand`, `maxDemand` | Demand now, and its cap |
+| `population` | People of this type |
+| `taxRate` | Percent. Change it with [`set_tax`](COMMANDS.md#set_tax) |
+| `taxIncome`, `expenses` | Money in and out |
+
+### Building types
+
+| Code | Meaning |
+|---|---|
+| `LC`, `MC`, `UC` | Homes for low, middle and high incomes |
+| `BR`, `AR` | Basic and advanced shops |
+| `BO`, `AO` | Basic and advanced offices |
+| `BI`, `AI` | Basic and advanced industry |
+| `EDU`, `HOS`, `POL` | Schools, hospitals, police |
+| `POW`, `WAT`, `WAS` | Power, water, waste |
+| `TRA` | Transit, such as the bus depot |
+
+The game can have more types than these.
+
+### utilities
+
+The load on `power`, `water` and `waste`. 1 is full capacity; above 1 is a shortage.
+
+### transit
+
+`depots` is the number of bus depots. `lines` has an entry per bus line:
+
+| Field | Meaning |
+|---|---|
+| `line` | Its number, for `remove_bus_line` |
+| `users` | Passengers |
+| `buses`, `wanted` | Buses on the line, and how many the game thinks it needs |
+| `stops`, `length` | Number of stops, and length in metres |
+| `speed`, `cost`, `costPerUser` | The game's average speed, total cost and cost per passenger |
+
+### zoning
+
+| Field | Meaning |
+|---|---|
+| `missing` | `null` when zoning works. Otherwise the parts of the game the mod can no longer find |
+| `presets` | The game's default lot size (`width`, `depth` in cells) per `use` and `density` |
+| `services` | The same per `service` and `density` |
+
+### Road styles
+
+`roadStyles` lists every style that `add_road` can build.
+
+| Field | Meaning |
+|---|---|
+| `width`, `style` | The values for `add_road` |
+| `lanes` | `Default` (two-way), `Grass` (two-way with a grass median), `OneWay` or `Walkway` |
+| `sidewalk` | `Wide`, `Grass`, `Tree`, `Parking`, `ExtraLane`, `CyclesLane`, `BusLane` or `Highspeed` |
+| `offsets`, `uses` | Per lane slot 0 to 9: metres from the centre line, and who uses it. An offset of -100 means the slot is empty |
+| `costPerMetre`, `upkeepPerMetre` | Price to build, and price per month |
+
+Some common styles in Early Access v1.2:
+
+| Width | Style | Kind | Cost per metre |
+|---|---|---|---|
+| 6 | 0 | One-way street | 3.20 |
+| 12 | 3 | Two-way street with wide sidewalks | 4.40 |
+| 18 | 5 | Two-way street with trees | 8.60 |
+| 18 | 6 | Two-way street with wide sidewalks | 5.60 |
+| 18 | 3 | Two-way main road, no lots along it | 5.10 |
+| 18 | 17 | Two-way street with bus lanes | 5.60 |
+| 24 | 5 | Two-way avenue with trees | 9.80 |
+| 24 | 3 | Two-way main road, no lots along it | 6.30 |
+
+### junctions
+
+| Field | Meaning |
+|---|---|
+| `index` | Can change when roads change |
+| `center` | Position |
+| `roads` | Indexes of its roads |
+| `bridge`, `tunnel` | Whether it is on a bridge or in a tunnel |
+| `signals` | See below. `null` where there is nothing to set |
+
+### Junction signals
+
+| Field | Meaning |
+|---|---|
+| `center` | `[x, z]` |
+| `lights` | It has traffic lights now |
+| `lightsPossible` | It can have traffic lights |
+| `edited` | Signals or lanes were changed from the game's own choice |
+| `branches` | One entry per road |
+
+Each branch has `road` (index), `from` (a point `[x, z]` in the direction of that road, ready for `set_signals` and `set_lanes`), `control` (`Free`, `Yield`, `Stop` or `Light`) and `lanes`.
+
+`lanes` is `null` in `state.json`. The results of `inspect_junction`, `set_signals` and `set_lanes` fill it in: `lane` (number), `arrives` (it drives towards the junction), `bus` (it is a bus lane) and `to`, a list of `[road, lane]` where it leads.
+
+### roads
+
+| Field | Meaning |
+|---|---|
+| `index` | Can change when roads change |
+| `start`, `end`, `mid` | Ends and middle. Use `mid` to point at a road |
+| `startHandle`, `endHandle` | Bezier handles |
+| `startJunction`, `endJunction` | Indexes of the junctions at its ends |
+| `width`, `style`, `length` | See [road styles](#road-styles); length in metres |
+| `bridge`, `tunnel` | Whether it is one |
+| `flowMin`, `flowMean` | Traffic flow of its slowest lane and on average: 1 is free, near 0 is jammed. `null` while no traffic runs |
+
+## lots.json
+
+`protocol`, `city`, `month` and `day` as in `state.json`, and `lots` with one entry per lot:
+
+| Field | Meaning |
+|---|---|
+| `index` | Can change |
+| `center` | Position. Use it for `remove_lot` |
+| `estate` | See [building types](#building-types) |
+| `service` | The service, or `None` |
+| `state` | Such as `Constructing`, `Built`, `Upgrading` or `AbandonedLowDemand` |
+| `residents`, `jobs`, `workers` | People who live there, places to work, people who work there |
+| `floors`, `cells` | Height, and `[width, depth]` in cells of 6 m |
+| `road` | Index of the road it is reached by |
+| `landValue`, `airQuality`, `quietness`, `security`, `qualityOfLife`, `commute`, `shopsNearby`, `productivity`, `health`, `education` | The game's values for this lot. Higher is better |
+
+## results.json
+
+| Field | Meaning |
+|---|---|
+| `batch` | The batch id from `commands.json` |
+| `status` | See below |
+| `message` | Why a batch did not finish, or `null` |
+| `city` | The loaded city |
+| `total`, `refused` | Commands in the batch, and how many were refused |
+| `charged` | What the city paid in all |
+| `results` | One entry per command that ran |
+
+| Status | Meaning |
+|---|---|
+| `running` | Still busy. Long batches write this every 25 commands |
+| `done` | All commands ran; some may have been refused |
+| `stopped` | Stopped at a refusal, because of `stopOnError` |
+| `rejected` | Nothing ran: unreadable file, or planned for another loaded city |
+| `aborted` | The city was closed, or an error broke off the batch |
+
+Each result has `index` (place in the batch, from 0), `id` when the command had one, `ok`, and `error` when it was refused. The other fields depend on the command and are listed in [Commands](COMMANDS.md). For example:
+
+```json
+{
+  "settings": {"width": 6, "depth": 8, "minFloors": 1, "maxFloors": 1},
+  "roadPoint": [1088.0, -1569.0],
+  "lots": [{"index": 610, "center": [1094.0, -1593.0], "cells": [4, 8], "tooLargeForPopulation": false}],
+  "cost": 2710.0,
+  "index": 0,
+  "id": "bus depot",
+  "ok": true
+}
+```
+
+`tooLargeForPopulation` warns that the city is still too small for a building of that size.

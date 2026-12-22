@@ -1,0 +1,249 @@
+# Commands
+
+[Back to the README](../README.md)
+
+Commands go in a [plan file](CLIENT.md#plan-files). They run in order, each one finished before the next begins. What each one returns is in `results.json`; see [Exported data](DATA.md#resultsjson).
+
+The coordinates in the examples come from one city. Use your own.
+
+## Rules for every command
+
+**Fields.** `type` is required. `id` is optional: any text, repeated in the result.
+
+**Points.** A point is `[x, z]` in metres on the ground, or `[x, y, z]` with the height. North is towards higher z. Every city has other coordinates: `state.json` has the edges of the map under `terrains`, and the point under the mouse under `cursor`.
+
+**Address things by position.** Roads, junctions and lots can get another index when something is built or removed.
+
+**Money.** The game sets every price.
+
+| Field | Works on | Effect |
+|---|---|---|
+| `allowLoan` | `add_road`, `zone`, `zone_row`, `add_bus_line` | `true` allows a price above the balance; the game then borrows. Without it the command is refused |
+| `quote` | `zone`, `zone_row`, `add_bus_line` | `true` reports the price and builds nothing |
+| `maxCost` | `zone`, `zone_row` | Refuses a higher price |
+
+The price of a road is estimated from its length for the loan check, and charged exactly after it is built.
+
+## Overview
+
+| Roads | Lots | Traffic and buses | Other |
+|---|---|---|---|
+| [`add_road`](#add_road) | [`zone`](#zone) | [`set_signals`](#set_signals) | [`set_tax`](#set_tax) |
+| [`remove_road`](#remove_road) | [`zone_row`](#zone_row) | [`inspect_junction`](#inspect_junction) | [`probe`](#probe) |
+| [`move_junction`](#move_junction) | [`remove_lot`](#remove_lot) | [`set_lanes`](#set_lanes) | [`export`](#export) |
+| [`set_road_curve`](#set_road_curve) | | [`add_bus_line`](#add_bus_line) | |
+| | | [`remove_bus_line`](#remove_bus_line) | |
+
+## Roads
+
+### add_road
+
+| Field | Required | Meaning |
+|---|---|---|
+| `start`, `end` | yes | The two ends |
+| `width` | no | 6, 12 (default), 18 or 24 metres |
+| `style` | no | A style of that width, default 0. See [road styles](DATA.md#road-styles) |
+| `startHandle`, `endHandle` | no | Bezier handles for a curve. Give both, or neither for a straight road |
+| `allowLoan` | no | See [money](#rules-for-every-command) |
+
+```json
+[
+  {"type": "add_road", "start": [1310, -1200], "end": [1330, -1200], "width": 12, "style": 3},
+  {"type": "add_road", "start": [0, 200], "startHandle": [60, 200], "endHandle": [100, 240], "end": [100, 300], "width": 12, "style": 3}
+]
+```
+
+An end given as `[x, z]` takes the height of the junction or road it lands on, so it connects there. Landing in the middle of a road splits that road.
+
+Returns `mid`, `length`, `bridge`, `tunnel` and `cost`.
+
+### remove_road
+
+`at` is a point on the road, such as its `mid` in `state.json`. It must be within 1 m of the road. Lots along the road lose their access. Returns `cost`, the game's price for demolition.
+
+```json
+[{"type": "remove_road", "at": [724.24, -1200]}]
+```
+
+### move_junction
+
+Moves the junction within 3 m of `at` to `to`. The roads follow.
+
+```json
+[{"type": "move_junction", "at": [820, -1200], "to": [830, -1200]}]
+```
+
+### set_road_curve
+
+Gives the road at `at` new Bezier handles. Both handles are required.
+
+```json
+[{"type": "set_road_curve", "at": [724.24, -1200], "startHandle": [700, -1190], "endHandle": [760, -1190]}]
+```
+
+## Lots
+
+### zone
+
+Zones one lot, along the free road side nearest to `at` and within 30 m of it. Put the point beside the road, on the side where the lot must come.
+
+| Field | Required | Meaning |
+|---|---|---|
+| `at` | yes | A point beside the road |
+| `use` | yes | `R` homes, `C` shops, `O` offices, `I` industry, `S` service |
+| `service` | for `S` | See the list below |
+| `density` | no | `Low`, `Medium` (default) or `High` |
+| `width`, `depth` | no | Size in cells of 6 m. Default: the game's preset for this use and density |
+| `minFloors`, `maxFloors` | no | Limits to the height. `minFloors` does nothing for a service |
+| `classes` | no | A list of `low`, `middle` and `upper`. Businesses only have `middle` and `upper`. Does nothing for a service |
+| `quote`, `maxCost`, `allowLoan` | no | See [money](#rules-for-every-command) |
+
+Services in Early Access v1.2: `Elementary`, `HighSchool`, `University`, `Hospital`, `Police`, `Gas` (power), `Pump` (water), `Landfill`, `Recycling` and `Depot` (buses). `zoning.services` in `state.json` has the list for your version.
+
+```json
+[
+  {"type": "zone", "at": [1040, -850], "use": "C", "density": "Low"},
+  {"type": "zone", "at": [1290, -770], "use": "R", "density": "Medium", "maxFloors": 4, "classes": ["low", "middle"]},
+  {"type": "zone", "at": [1010, -890], "use": "S", "service": "Elementary", "density": "Low", "width": 4, "depth": 4, "maxCost": 1500}
+]
+```
+
+Returns `settings`, `roadPoint`, `lots` and `cost`. With `quote` it returns `quote` and `planned` instead of `lots`.
+
+- Homes and businesses are built when there is demand. Services are built at once.
+- The game picks the building, and may pick another one the next time. Set `maxCost` when the price matters.
+- The game may make a lot smaller to fit. The result has its real size.
+- Highways, footpaths and roads with the `Highspeed` sidewalk cannot be zoned along.
+- Zoning right after building the road can be refused. Send roads and lots as separate batches.
+
+### zone_row
+
+As `zone`, for several lots side by side around `at`. `max` limits the number; the default is 8. Not for services. The row fills one stretch of road between two junctions.
+
+```json
+[{"type": "zone_row", "at": [1350, -1050], "use": "I", "density": "Low", "max": 5}]
+```
+
+### remove_lot
+
+Removes the lot with its center within 5 m of `at`. Use `center` from `lots.json`. Returns `cost`, the game's price for demolition. Removing a service has refunded its full price so far.
+
+```json
+[{"type": "remove_lot", "at": [718, -1062]}]
+```
+
+## Junctions
+
+These commands need a real junction. A road end, a bend or a highway junction is refused. The game saves the settings with the city.
+
+The point in `from` and `to` shows the direction of a road, seen from the junction. `state.json` has a ready point for each road under `junctions[].signals.branches[].from`.
+
+### set_signals
+
+Give one of these:
+
+| Field | Meaning |
+|---|---|
+| `lights` | `true` puts traffic lights on the junction. The game controls the timing |
+| `signs` | A list of `{"from": point, "sign": ...}`, with sign `none`, `yield`, `stop` or `auto` |
+| `reset` | `true` goes back to the game's own choice |
+
+```json
+[
+  {"type": "set_signals", "at": [1580, -630], "lights": true},
+  {"type": "set_signals", "at": [1330, -953], "signs": [
+    {"from": [1330, -923], "sign": "none"},
+    {"from": [1330, -983], "sign": "none"},
+    {"from": [1360, -953], "sign": "yield"}
+  ]}
+]
+```
+
+Returns the [`junction`](DATA.md#junction-signals) as it is afterwards.
+
+### inspect_junction
+
+Reports the control and lanes of each road at the junction, and where each lane leads. It changes nothing. Use it before `set_lanes`.
+
+```json
+[{"type": "inspect_junction", "at": [1580, -630]}]
+```
+
+### set_lanes
+
+Sets which lane leads where.
+
+| Field | Meaning |
+|---|---|
+| `links` | A list of `{"from": point, "lane": n, "to": point, "toLane": n, "on": true or false}`. `on` is `true` by default; `false` takes the link away |
+| `reset` | `true` removes all lane changes at this junction |
+
+Lane numbers run from 0 to 9 and come from `inspect_junction`.
+
+```json
+[{"type": "set_lanes", "at": [1580, -630], "links": [
+  {"from": [1580, -600], "lane": 2, "to": [1580, -660], "toLane": 2, "on": false}
+]}]
+```
+
+Returns the `junction`. A change that leaves a lane without a way out is undone and refused. Bus lines through the junction look for a new route; `busLinesLost` lists those that found none, which the game deletes. The game also drops the lane links of a junction when a road is added to it or removed.
+
+## Buses
+
+### add_bus_line
+
+| Field | Required | Meaning |
+|---|---|---|
+| `stops` | yes | At least 2 points beside the road, in driving order, each on the side where the bus halts |
+| `quote`, `allowLoan` | no | See [money](#rules-for-every-command) |
+
+```json
+[{"type": "add_bus_line", "stops": [[900, -1190], [1200, -1190], [1200, -1210], [900, -1210]], "quote": true}]
+```
+
+The line closes into a loop. Each stop must be within 24 m of a road with a pavement. Buses need a depot: `zone` one with `service` `Depot`.
+
+Returns `line` (its number), `price`, `length`, `stops` and `roads`. A quote returns the same without `line`.
+
+### remove_bus_line
+
+`line` is the number from `transit.lines` in `state.json`.
+
+```json
+[{"type": "remove_bus_line", "line": 5777}]
+```
+
+## Other
+
+### set_tax
+
+Sets the tax rate of one group.
+
+| Field | Meaning |
+|---|---|
+| `estate` | A group from `estates` in `state.json`, such as `MC`. See [building types](DATA.md#building-types) |
+| `rate` | Percent, 0 to 45 in Early Access v1.2 |
+
+```json
+[{"type": "set_tax", "estate": "MC", "rate": 16}]
+```
+
+Returns `was` and `rate`.
+
+### probe
+
+Terrain heights on a grid from `min` to `max`, both `[x, z]`, with `step` metres in between (default 50). At most 10,000 samples.
+
+```json
+[{"type": "probe", "min": [0, 200], "max": [400, 500], "step": 100}]
+```
+
+Returns `min`, `step` and `heights`: rows of increasing z, each with increasing x.
+
+### export
+
+Does nothing itself. Every batch ends with a fresh export, so this is the way to ask for one now.
+
+```json
+[{"type": "export"}]
+```

@@ -1,0 +1,53 @@
+# The client, bridge.py
+
+[Back to the README](../README.md)
+
+Run it from the folder that holds `bridge.py` and `mod.json`, with a city loaded in the game.
+
+| Command | What it does |
+|---|---|
+| `python bridge.py path` | Shows the folder where the files are exchanged |
+| `python bridge.py summary` | The city in a few lines: population, demand, taxes, utilities, budget, scores, lots, bus lines |
+| `python bridge.py roads` | One line per road, most jammed first |
+| `python bridge.py send plan.json` | Sends a plan, waits until it is finished, and prints totals and refusals |
+| `python bridge.py send plan.json --timeout 1200` | The same, waiting up to 1200 seconds. The default is 600 |
+| `python bridge.py probe X0 Z0 X1 Z1 STEP` | Terrain heights on a grid, one row per z |
+| `python bridge.py snapshot "label"` | Adds the main numbers of the city as a row to `progress/numbers.csv`, next to the script |
+
+`python bridge.py --help` lists them too.
+
+## Plan files
+
+A plan is a list of [commands](COMMANDS.md):
+
+```json
+[
+  {"id": "main street", "type": "add_road", "start": [600, -1200], "end": [800, -1200], "width": 12, "style": 3}
+]
+```
+
+Or an object, when the batch must stop at the first refusal:
+
+```json
+{
+  "stopOnError": true,
+  "commands": [
+    {"id": "main street", "type": "add_road", "start": [600, -1200], "end": [800, -1200], "width": 12, "style": 3},
+    {"id": "side street", "type": "add_road", "start": [700, -1200], "end": [700, -1050], "width": 12, "style": 3}
+  ]
+}
+```
+
+Without `stopOnError`, a refused command is reported and the next one still runs.
+
+## What `send` prints
+
+The first line has the status, how many commands were done and refused, and the amount charged. After it comes a line per refused command with the reason, and a line per zoning price, tax change and zoned lot.
+
+It does not print everything. The price of a bus line quote and the result of `inspect_junction` are only in `results.json`, in the folder that `path` shows.
+
+The exit code is 0 when every command was done. It is 1 when something was refused, or when the batch did not finish.
+
+## Another folder
+
+Set the environment variable `CLAUDE_BRIDGE_DIR` to make the client use another exchange folder. The mod itself always uses its own.

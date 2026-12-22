@@ -1,0 +1,659 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using UnityEngine;
+
+// File bridge between the running city and an outside program. In <SettingsFolder>/bridge:
+//   state.json     written each game day and after every batch: stats, junctions, roads
+//   lots.json      written each game month and after every batch
+//   commands.json  written by the client, picked up and deleted here
+//   results.json   one entry per command of the last batch
+// The protocol is described in README.md.
+namespace ClaudeBridge
+{
+    public class BridgeMod : SGCodeMod
+    {
+        [Serializable]
+        public class Settings { public bool acceptCommands = true; public bool chargeBudget = true; }
+
+        public Settings settings;
+        BridgeRunner runner;
+
+        public override void OnLoad()
+        {
+            settings = SGModSettings.Load<Settings>(this);
+            try { Harmony.PatchAll(typeof(BridgeMod).Assembly); ZoningJob.patched = true; }
+            catch (Exception exception) { LogError("Zoning is off, the rest works: " + exception); }
+            SGModAPI.DayPassed += () => { if (runner != null) runner.RequestExport(false); };
+            SGModAPI.MonthStarted += () => { if (runner != null) runner.RequestExport(true); };
+            SGModAPI.TrafficUpdated += () => { if (runner != null) runner.SampleFlow(); };
+        }
+
+        public override void OnSceneReady()
+        {
+            runner = new GameObject("Claude Bridge").AddComponent<BridgeRunner>();
+            runner.Init(this, Path.Combine(SettingsFolder, "bridge"));
+        }
+
+        public override void OnCityReady(bool loadedFromSave)
+        {
+            runner.CityReady();
+            Log("Bridge folder: " + runner.folder);
+        }
+
+        public override void OnSceneUnloading()
+        {
+            if (runner != null) runner.CityGone();
+            runner = null;
+        }
+
+        public override void OnSettingsUI(SGModSettingsUI ui)
+        {
+            ui.AddHeader("Claude Bridge");
+            ui.AddToggle("Accept commands", settings.acceptCommands, on => { settings.acceptCommands = on; SGModSettings.Save(this, settings); });
+            ui.AddToggle("Charge the city budget", settings.chargeBudget, on => { settings.chargeBudget = on; SGModSettings.Save(this, settings); });
+        }
+    }
+
+    public class BridgeRunner : MonoBehaviour
+    {
+        const float PollSeconds = 0.5f;
+        const int FramesBetweenEdits = 3;   // Each edit commits (rebuilds traffic around it): leave the game some air
+        const int BusyRetries = 1200;       // Frames to wait for the player's own road tool
+        const int ProgressEvery = 25;       // Commands between two progress writes of results.json
+        const int MaxProbeSamples = 10000;
+        const int NodesPerRoad = 20;        // TrafficManager.GetAllNodesIndex(road, node) = road * 20 + node
+
+        public string folder;
+        BridgeMod mod;
+        bool ready;
+        string city;                        // New for every loaded city: commands planned for another one are refused
+        float nextPoll;
+
+        bool exportWanted, exportLots;
+        bool flowWanted, flowReady;
+        int exportWait;
+        float[] flowMin = new float[0], flowMean = new float[0];
+
+        string batchId;                     // null: no batch running
+        JArray commands;
+        bool stopOnError;
+        int next, wait, retries, failed;
+        double spent;
+        List<object> results;
+        ZoningJob job;                      // The zoning command under way
+        IEnumerator jobSteps;
+        Dictionary<string, object> jobData;
+
+        public void Init(BridgeMod mod, string folder)
+        {
+            this.mod = mod;
+            this.folder = folder;
+            Directory.CreateDirectory(folder);
+        }
+
+        public void CityReady()
+        {
+            city = Guid.NewGuid().ToString("N");
+            ready = true;
+            RequestExport(true);
+        }
+
+        public void CityGone()
+        {
+            EndJob();
+            if (batchId != null) FinishBatch("aborted", "The city was closed.");
+            ready = false;
+        }
+
+        public void RequestExport(bool lots)
+        {
+            exportWanted = true;
+            exportLots |= lots;
+        }
+
+        void Update()
+        {
+            if (!ready) return;
+            try
+            {
+                // Saving and loading read the same roads: wait
+                if (DataManager.isSaving || DataManager._.operationActive) return;
+                if (batchId != null) RunBatch();
+                else if (mod.settings.acceptCommands && Time.unscaledTime >= nextPoll)
+                {
+                    nextPoll = Time.unscaledTime + PollSeconds;
+                    PickUpCommands();
+                }
+                if (exportWanted) TryExport();
+            }
+            catch (Exception exception)
+            {
+                mod.LogError(exception.ToString());
+                EndJob();
+                if (batchId != null) FinishBatch("aborted", exception.Message);
+            }
+        }
+
+        // ---------------------------------------------------------------- Commands
+
+        void PickUpCommands()
+        {
+            string path = Path.Combine(folder, "commands.json");
+            if (!File.Exists(path)) return;
+            string text;
+            try { text = File.ReadAllText(path); File.Delete(path); }
+            catch (IOException) { return; } // Still being written: next poll
+
+            next = wait = retries = failed = 0;
+            spent = 0;
+            results = new List<object>();
+            commands = new JArray();
+            batchId = "unknown";
+            try
+            {
+                JObject batch = JObject.Parse(text);
+                batchId = (string)batch["batch"] ?? "unknown";
+                stopOnError = (bool?)batch["stopOnError"] ?? false;
+                commands = batch["commands"] as JArray ?? new JArray();
+                if ((string)batch["city"] != city)
+                {
+                    FinishBatch("rejected", "These commands were planned for another loaded city. Read state.json again.");
+                    return;
+                }
+            }
+            catch (Exception exception) when (exception is JsonException || exception is FormatException || exception is ArgumentException || exception is InvalidCastException)
+            {
+                FinishBatch("rejected", "commands.json could not be read: " + exception.Message);
+                return;
+            }
+            mod.Log("Batch " + batchId + ": " + commands.Count + " commands.");
+        }
+
+        void RunBatch()
+        {
+            if (wait > 0) { wait--; return; }
+            if (next >= commands.Count) { FinishBatch("done", null); return; }
+
+            string error = null;
+            Dictionary<string, object> data = jobData ?? new Dictionary<string, object>();
+            JObject command = commands[next] as JObject;
+            try
+            {
+                if (command == null) error = "A command must be an object.";
+                else if (job == null) Execute(command, data, out error);
+                if (job != null)
+                {
+                    jobData = data;
+                    if (error == null && jobSteps.MoveNext()) return; // More next frame
+                    error = job.error;
+                    if (error == null) ChargeZoning(job.charged, data);
+                }
+            }
+            catch (Exception exception)
+            {
+                Exception cause = exception is System.Reflection.TargetInvocationException && exception.InnerException != null ? exception.InnerException : exception;
+                error = cause.GetType().Name + ": " + cause.Message;
+                if (job != null) mod.LogError(cause.ToString());
+            }
+            EndJob();
+
+            if (error != null && error.StartsWith("The road tool is building", StringComparison.Ordinal) && retries++ < BusyRetries) return;
+            retries = 0;
+
+            data["index"] = next;
+            if (command != null && command["id"] != null) data["id"] = (string)command["id"];
+            data["ok"] = error == null;
+            if (error != null) { data["error"] = error; failed++; }
+            results.Add(data);
+            next++;
+            wait = FramesBetweenEdits;
+
+            if (error != null && stopOnError) FinishBatch("stopped", "Stopped at the first refused command.");
+            else if (next % ProgressEvery == 0 && next < commands.Count) WriteResults("running", null);
+        }
+
+        void FinishBatch(string status, string message)
+        {
+            WriteResults(status, message);
+            mod.Log("Batch " + batchId + " " + status + ": " + (results.Count - failed) + " ok, " + failed + " refused. " + message);
+            if (ready && status != "rejected") SGModAPI.Notify("Claude: " + (results.Count - failed) + " done, " + failed + " refused", 3);
+            batchId = null;
+            RequestExport(true);
+        }
+
+        void WriteResults(string status, string message)
+        {
+            Dictionary<string, object> file = new Dictionary<string, object>
+            {
+                ["batch"] = batchId, ["status"] = status, ["message"] = message, ["city"] = city,
+                ["total"] = commands == null ? 0 : commands.Count, ["refused"] = failed, ["charged"] = Math.Round(spent, 2),
+                ["results"] = results.ToArray()
+            };
+            BridgeFiles.Write(Path.Combine(folder, "results.json"), file, mod);
+        }
+
+        void Execute(JObject command, Dictionary<string, object> data, out string error)
+        {
+            switch ((string)command["type"])
+            {
+                case "add_road": AddRoad(command, data, out error); break;
+                case "remove_road": RemoveRoad(command, data, out error); break;
+                case "move_junction": MoveJunction(command, out error); break;
+                case "set_road_curve": SetCurve(command, out error); break;
+                case "zone": StartZoning(command, data, false, out error); break;
+                case "zone_row": StartZoning(command, data, true, out error); break;
+                case "remove_lot": RemoveLot(command, data, out error); break;
+                case "set_tax": SetTax(command, data, out error); break;
+                case "add_bus_line": AddBusLine(command, data, out error); break;
+                case "remove_bus_line": Transit.RemoveLine(command, out error); break;
+                case "set_signals": Junctions.SetSignals(command, Anchor(command["at"], "at"), data, out error); break;
+                case "set_lanes": Junctions.SetLanes(command, Anchor(command["at"], "at"), data, out error); break;
+                case "inspect_junction": Junctions.Inspect(Anchor(command["at"], "at"), data, out error); break;
+                case "probe": Probe(command, data, out error); break;
+                case "export": error = null; break; // Every batch ends with an export
+                default: error = "Unknown command type: " + (string)command["type"]; break;
+            }
+        }
+
+        void AddRoad(JObject command, Dictionary<string, object> data, out string error)
+        {
+            Vector3 start = Anchor(command["start"], "start"), end = Anchor(command["end"], "end");
+            Vector3 startHandle, endHandle;
+            bool hasStart = Has(command["startHandle"]), hasEnd = Has(command["endHandle"]);
+            if (hasStart != hasEnd) { error = "Give both startHandle and endHandle, or neither for a straight road."; return; }
+            if (hasStart)
+            {
+                startHandle = Point(command["startHandle"], "startHandle", Mathf.Lerp(start.y, end.y, 1f / 3));
+                endHandle = Point(command["endHandle"], "endHandle", Mathf.Lerp(start.y, end.y, 2f / 3));
+            }
+            else SGModEdit.StraightHandles(start, end, out startHandle, out endHandle);
+
+            int width = (int?)command["width"] ?? 12;
+            int style = (int?)command["style"] ?? 0;
+            if (width != 6 && width != 12 && width != 18 && width != 24) { error = "width must be 6, 12, 18 or 24."; return; }
+            if (style < 0 || style >= Assets._.RoadMeshes(width).Length) { error = "Width " + width + " has styles 0 to " + (Assets._.RoadMeshes(width).Length - 1) + "."; return; }
+
+            error = Unaffordable(command, start, startHandle, endHandle, end, UpkeepRate(width, style));
+            if (error != null) return;
+            if (!SGModEdit.TryAddRoad(start, startHandle, endHandle, end, width, (byte)style, out SGModEdit.Road added, out error)) return;
+            Vector3 middle = SGModEdit.PointOn(added, 0.5f);
+            SGModEdit.Commit();
+            data["mid"] = V(middle);
+
+            // The length exists after the commit, and the commit may have given the road another slot
+            if (!SGModEdit.TryGetRoad(SGModEdit.RoadAt(middle), out SGModEdit.Road road)) return;
+            data["length"] = R(road.length);
+            data["bridge"] = road.bridge;
+            data["tunnel"] = road.tunnel;
+            double cost = road.length * (double)RoadManager._.GetRoadUpkeepRate(road.spline.roadData) * Budget.ROAD_COST;
+            if (road.bridge) cost *= Budget.BRIDGE_COST;
+            Charge(cost, data);
+        }
+
+        static double UpkeepRate(int width, int style)
+        {
+            return RoadManager._.GetRoadUpkeepRate(RoadTool._.roadDesigner.RoadMeshToRoadData((byte)style, width / 2));
+        }
+
+        // The game borrows by itself when the balance runs out: refuse before that, from an estimate of the price.
+        // A road that hangs over the ground is priced as the bridge the game will make of it
+        string Unaffordable(JObject command, Vector3 a, Vector3 b, Vector3 c, Vector3 d, double rate)
+        {
+            if (!mod.settings.chargeBudget || ((bool?)command["allowLoan"] ?? false)) return null;
+            const int Steps = 32;
+            float length = 0;
+            bool bridge = false;
+            Vector3 last = a;
+            for (int i = 1; i <= Steps; i++)
+            {
+                float t = i / (float)Steps, u = 1 - t;
+                Vector3 point = u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
+                length += Vector3.Distance(last, point);
+                bridge |= point.y - SGModEdit.GroundHeight(point) > 4;
+                last = point;
+            }
+            double cost = length * rate * Budget.ROAD_COST * (bridge ? Budget.BRIDGE_COST : 1);
+            if (cost <= Budget._.balance) return null;
+            return "It costs about " + Math.Round(cost) + " and the city has " + Math.Round(Budget._.balance) + ". Set allowLoan to borrow the rest.";
+        }
+
+        void RemoveRoad(JObject command, Dictionary<string, object> data, out string error)
+        {
+            if (!FindRoad(command, out SGModEdit.Road road, out error)) return;
+            double cost = Bulldozer.DemolitionCost(road.spline);
+            if (SGModEdit.TryRemoveRoad(road.index, out SGModEdit.Road _, out error)) Charge(cost, data);
+        }
+
+        void MoveJunction(JObject command, out string error)
+        {
+            int junction = SGModEdit.JunctionAt(Anchor(command["at"], "at"), 3);
+            if (junction < 0) { error = "No junction there."; return; }
+            if (!SGModEdit.TryMoveJunction(junction, Point(command["to"], "to", null), out error)) return;
+            SGModEdit.Commit();
+        }
+
+        void SetCurve(JObject command, out string error)
+        {
+            if (!FindRoad(command, out SGModEdit.Road road, out error)) return;
+            Vector3 startHandle = Point(command["startHandle"], "startHandle", road.startHandle.y);
+            Vector3 endHandle = Point(command["endHandle"], "endHandle", road.endHandle.y);
+            if (!SGModEdit.TrySetRoadCurve(road.index, startHandle, endHandle, out error)) return;
+            SGModEdit.Commit();
+        }
+
+        void StartZoning(JObject command, Dictionary<string, object> data, bool row, out string error)
+        {
+            error = null;
+            job = new ZoningJob(command, data, Point(command["at"], "at", null), row);
+            jobSteps = job.Run();
+        }
+
+        void EndJob()
+        {
+            (jobSteps as IDisposable)?.Dispose(); // Runs its clean-up when it was cut short
+            job = null;
+            jobSteps = null;
+            jobData = null;
+        }
+
+        // The game has charged the lots itself: give it back when the player doesn't want charges
+        void ChargeZoning(double cost, Dictionary<string, object> data)
+        {
+            data["cost"] = Math.Round(cost, 2);
+            if (mod.settings.chargeBudget) spent += cost;
+            else Budget._.Charge(-cost);
+        }
+
+        void RemoveLot(JObject command, Dictionary<string, object> data, out string error)
+        {
+            Vector3 at = Point(command["at"], "at", 0);
+            LotUnit nearest = null;
+            float best = 5;
+            for (int i = 0; i < Math.Min(LotManager.lots.Length, LotManager._.nextAvailableIndex); i++)
+            {
+                LotUnit lot = LotManager.lots[i];
+                if (lot == null || lot.data == null) continue;
+                float distance = Vector2.Distance(new Vector2(lot.data.center.x, lot.data.center.z), new Vector2(at.x, at.z));
+                if (distance >= best) continue;
+                best = distance;
+                nearest = lot;
+            }
+            if (nearest == null) { error = "No lot has its center within 5 m of that point."; return; }
+            double cost = Bulldozer.DemolitionCost(nearest);
+            if (SGModEdit.TryRemoveLot(nearest, out error)) Charge(cost, data);
+        }
+
+        void AddBusLine(JObject command, Dictionary<string, object> data, out string error)
+        {
+            JArray stops = command["stops"] as JArray;
+            if (stops == null) { error = "stops must be a list of points [x, z]."; return; }
+            bool mayBorrow = !mod.settings.chargeBudget || ((bool?)command["allowLoan"] ?? false);
+            double cost = Transit.AddLine(command, stops.Select(stop => Point(stop, "stops", null)).ToList(), Budget._.balance, mayBorrow, data, out error);
+            if (cost > 0) Charge(cost, data);
+        }
+
+        // As the budget panel: a rate in percent for one group of residents or businesses
+        void SetTax(JObject command, Dictionary<string, object> data, out string error)
+        {
+            string name = (string)command["estate"];
+            Estate estate = World._.estateManager.estates.FirstOrDefault(candidate => candidate.estate.ToString() == name);
+            if (estate == null) { error = "No group '" + name + "'. See estates in state.json."; return; }
+            float? rate = (float?)command["rate"];
+            if (!(rate >= 0 && rate <= Budget.TaxRateLeavingNoIncome)) { error = "rate must be 0 to " + Budget.TaxRateLeavingNoIncome + "."; return; }
+            data["was"] = R(estate.taxRate);
+            estate.taxRate = rate.Value;
+            data["rate"] = R(estate.taxRate);
+            News._.CountTaxChange();
+            error = null;
+        }
+
+        // Terrain heights on a grid: rows of increasing z, each of increasing x
+        void Probe(JObject command, Dictionary<string, object> data, out string error)
+        {
+            Vector3 min = Point(command["min"], "min", 0), max = Point(command["max"], "max", 0);
+            float step = (float?)command["step"] ?? 50;
+            if (!(step > 0) || max.x < min.x || max.z < min.z) { error = "step must be positive, and max beyond min."; return; }
+            double columns = Math.Floor((max.x - min.x) / step) + 1, rows = Math.Floor((max.z - min.z) / step) + 1;
+            if (!(columns * rows <= MaxProbeSamples)) { error = "More than " + MaxProbeSamples + " samples: use a larger step."; return; }
+            float[][] heights = new float[(int)rows][];
+            for (int z = 0; z < heights.Length; z++)
+            {
+                heights[z] = new float[(int)columns];
+                for (int x = 0; x < heights[z].Length; x++) heights[z][x] = R(SGModEdit.GroundHeight(new Vector3(min.x + x * step, 0, min.z + z * step)));
+            }
+            data["min"] = new[] { R(min.x), R(min.z) };
+            data["step"] = step;
+            data["heights"] = heights;
+            error = null;
+        }
+
+        void Charge(double cost, Dictionary<string, object> data)
+        {
+            data["cost"] = Math.Round(cost, 2);
+            if (!mod.settings.chargeBudget) return;
+            Budget._.Charge(cost);
+            spent += cost;
+        }
+
+        bool FindRoad(JObject command, out SGModEdit.Road road, out string error)
+        {
+            Vector3 at = Point(command["at"], "at", null);
+            int index = SGModEdit.RoadAt(at);
+            if (index < 0 && ((JArray)command["at"]).Count == 2) index = RoadNear(ref at);
+            if (SGModEdit.TryGetRoad(index, out road)) { error = null; return true; }
+            error = "No road passes within 1 m of that point.";
+            return false;
+        }
+
+        // ---------------------------------------------------------------- Points: [x, z] on the ground, or [x, y, z]
+
+        static bool Has(JToken token) => token != null && token.Type != JTokenType.Null;
+
+        static Vector3 Point(JToken token, string name, float? height)
+        {
+            JArray array = token as JArray;
+            if (array == null || (array.Count != 2 && array.Count != 3)) throw new ArgumentException(name + " must be [x, z] or [x, y, z].");
+            if (array.Count == 3) return new Vector3((float)array[0], (float)array[1], (float)array[2]);
+            Vector3 point = new Vector3((float)array[0], 0, (float)array[1]);
+            point.y = height ?? SGModEdit.GroundHeight(point);
+            return point;
+        }
+
+        // An [x, z] road end takes the height of the junction or road it lands on, so that it connects there
+        static Vector3 Anchor(JToken token, string name)
+        {
+            Vector3 point = Point(token, name, null);
+            if (((JArray)token).Count == 3) return point;
+            int junction = SGModEdit.JunctionAt(point, 3);
+            if (junction >= 0 && SGModEdit.TryGetJunction(junction, out SGModEdit.Junction found)) return found.center;
+            RoadNear(ref point);
+            return point;
+        }
+
+        static int RoadNear(ref Vector3 point)
+        {
+            for (float offset = 0; offset <= 3; offset += 0.75f)
+                foreach (float side in new[] { 1f, -1f })
+                {
+                    Vector3 candidate = point + Vector3.up * (offset * side);
+                    int road = SGModEdit.RoadAt(candidate);
+                    if (road < 0) continue;
+                    point = candidate;
+                    return road;
+                }
+            return -1;
+        }
+
+        // ---------------------------------------------------------------- Export
+
+        // Traffic flow per road, from the game's misleadingly named allNodeCongestion: 1 = free, towards 0 = jammed.
+        // The traffic data may only be read inside TrafficUpdated: the export asks for a sample and is written a frame later
+        public void SampleFlow()
+        {
+            if (!flowWanted) return;
+            flowWanted = false;
+            float[] nodes = TrafficManager.allNodeCongestion;
+            TrafficNode[] allNodes = TrafficManager.allNodes;
+            if (nodes == null || allNodes == null) return;
+            int slots = SGModEdit.RoadSlots;
+            if (flowMin.Length < slots) { flowMin = new float[slots + 256]; flowMean = new float[slots + 256]; }
+            int limit = Math.Min(nodes.Length, allNodes.Length);
+            for (int road = 0; road < slots; road++)
+            {
+                float min = 1, sum = 0;
+                int count = 0;
+                for (int i = road * NodesPerRoad; i < Math.Min((road + 1) * NodesPerRoad, limit); i++)
+                {
+                    // As the game's own traffic overlay: driving lanes that lead somewhere
+                    if (!allNodes[i].exists || allNodes[i].commute != 0 || allNodes[i].connections == null || allNodes[i].connections.Length == 0) continue;
+                    min = Math.Min(min, nodes[i]);
+                    sum += nodes[i];
+                    count++;
+                }
+                flowMin[road] = min;
+                flowMean[road] = count == 0 ? 1 : sum / count;
+            }
+            flowReady = true;
+        }
+
+        void TryExport()
+        {
+            if (exportWait == 0) { flowReady = false; flowWanted = true; exportWait = 5; return; }
+            if (!flowReady && --exportWait > 0) return; // No traffic in an empty city: export without it
+            exportWait = 0;
+            flowWanted = false;
+            exportWanted = false;
+            bool lots = exportLots;
+            exportLots = false;
+            BridgeFiles.Write(Path.Combine(folder, "state.json"), State(), mod);
+            if (lots) BridgeFiles.Write(Path.Combine(folder, "lots.json"), Lots(), mod);
+        }
+
+        object State()
+        {
+            World world = World._;
+            Economy economy = world.economy;
+            Budget budget = Budget._;
+
+            List<object> roads = new List<object>();
+            for (int i = 0; i < SGModEdit.RoadSlots; i++)
+                if (SGModEdit.TryGetRoad(i, out SGModEdit.Road road))
+                {
+                    bool sampled = flowReady && i < flowMin.Length;
+                    roads.Add(new
+                    {
+                        index = i, start = V(road.start), startHandle = V(road.startHandle), endHandle = V(road.endHandle), end = V(road.end),
+                        mid = V(SGModEdit.PointOn(road, 0.5f)), road.startJunction, road.endJunction, road.width, road.style,
+                        length = R(road.length), road.bridge, road.tunnel,
+                        flowMin = sampled ? R(flowMin[i]) : (float?)null, flowMean = sampled ? R(flowMean[i]) : (float?)null
+                    });
+                }
+
+            List<object> junctions = new List<object>();
+            for (int i = 0; i < SGModEdit.JunctionSlots; i++)
+                if (SGModEdit.TryGetJunction(i, out SGModEdit.Junction junction))
+                    junctions.Add(new { index = i, center = V(junction.center), roads = (int[])junction.roads.Clone(), junction.bridge, junction.tunnel, signals = Junctions.Describe(i) });
+
+            List<object> styles = new List<object>();
+            foreach (int width in new[] { 6, 12, 18, 24 })
+            {
+                RoadMesh[] meshes = Assets._.RoadMeshes(width);
+                for (int i = 0; i < meshes.Length; i++)
+                    styles.Add(new { width, style = i, lanes = meshes[i].laneType.ToString(), sidewalk = meshes[i].sidewalkType.ToString(), offsets = meshes[i].lanesOffset, uses = meshes[i].lanesCommute.Select(use => use.ToString()).ToArray(), costPerMetre = R((float)(UpkeepRate(width, i) * Budget.ROAD_COST)), upkeepPerMetre = Math.Round(UpkeepRate(width, i), 3) });
+            }
+
+            List<object> terrains = new List<object>();
+            foreach (Terrain terrain in Terrain.activeTerrains)
+                terrains.Add(new { min = V(terrain.transform.position), size = V(terrain.terrainData.size) });
+
+            return new
+            {
+                protocol = 1, city, exportedAtUtc = DateTime.UtcNow.ToString("o"), gameVersion = world.version,
+                month = world.totalMonths, world.day,
+                acceptsCommands = mod.settings.acceptCommands, chargesBudget = mod.settings.chargeBudget,
+                stats = new
+                {
+                    world.population, world.activeWorkforce, world.unemployedWorkforce, world.businessJobs, world.businessWorkers,
+                    trafficHoursLost = R(world.trafficHoursLost), unemployment = economy.unemployment,
+                    demand = new { residential = economy.residentialDemand, commercial = economy.commercialDemand, industrial = economy.industrialDemand },
+                    demandForecast = new { residential = economy.residentialDemandForecast, commercial = economy.commercialDemandForecast, industrial = economy.industrialDemandForecast }
+                },
+                scores = new[] { Indicator.QoL, Indicator.LandValue, Indicator.Traffic, Indicator.Commute, Indicator.Health, Indicator.Education, Indicator.Employment, Indicator.Productivity, Indicator.Security, Indicator.Pollution, Indicator.Wealth }
+                    .ToDictionary(indicator => indicator.ToString(), indicator => N(World.GetIndicator(indicator))),
+                budget = new { budget.balance, budget.monthlyCashFlow, budget.totalTaxRevenue, budget.totalExpenses, budget.debtTotal, budget.gdp, budget.inflationRate },
+                estates = world.estateManager.estates.Where(estate => estate.maxDemand != 0 || estate.population != 0).Select(estate => new
+                {
+                    type = estate.estate.ToString(), estate.demand, estate.maxDemand, estate.population, estate.taxRate, estate.taxIncome, estate.expenses
+                }).ToArray(),
+                utilities = new { power = N(MainInterface._.powerLoad), water = N(MainInterface._.waterLoad), waste = N(MainInterface._.wasteLoad) },
+                transit = Transit.Export(),
+                zoning = new
+                {
+                    missing = ZoningJob.Missing(),
+                    presets = LotTool._.lotDesigner.devPresets.Select(preset => new { use = preset.rci.ToString(), density = preset.density.ToString(), width = preset.lotWidth, depth = preset.lotDepth }).ToArray(),
+                    services = LotTool._.lotDesigner.servicePresets.Select(preset => new { service = preset.presetName, density = preset.density.ToString(), width = preset.lotWidth, depth = preset.lotDepth }).ToArray()
+                },
+                cursor = V(Raycaster.hit.point), terrains, roadStyles = styles, junctions, roads
+            };
+        }
+
+        object Lots()
+        {
+            List<object> list = new List<object>();
+            int count = Math.Min(LotManager.lots.Length, LotManager._.nextAvailableIndex);
+            for (int i = 0; i < count; i++)
+            {
+                LotUnit lot = LotManager.lots[i];
+                if (lot == null || lot.data == null) continue;
+                LotData data = lot.data;
+                list.Add(new
+                {
+                    index = i, center = V(data.center), estate = ((EstateType)data.estate).ToString(), service = ((ServiceType)data.service).ToString(),
+                    state = data.state.ToString(), data.residents, data.jobs, data.workers, floors = data.floorsReal, cells = new[] { data.xSize, data.zSize },
+                    road = data.accessAllRoadsIndex, landValue = R(lot.realtime.landValue), airQuality = R(lot.realtime.airQuality), quietness = R(lot.realtime.quietness),
+                    security = R(lot.realtime.security), qualityOfLife = R(lot.realtime.qualityOfLife), commute = R(lot.realtime.commuteWork), shopsNearby = R(lot.realtime.retailNearby),
+                    productivity = R(lot.realtime.productivity), data.health, education = R(data.education)
+                });
+            }
+            return new { protocol = 1, city, month = World._.totalMonths, World._.day, lots = list };
+        }
+
+        static float? N(float value) => float.IsNaN(value) || float.IsInfinity(value) ? (float?)null : R(value);
+        static float R(float value) => float.IsNaN(value) || float.IsInfinity(value) ? 0 : (float)Math.Round(value, 2);
+        static float[] V(Vector3 v) => new[] { R(v.x), R(v.y), R(v.z) };
+    }
+
+    // Serializes and writes away from the main thread, in order; readers never see a half-written file
+    static class BridgeFiles
+    {
+        static Task queue = Task.CompletedTask;
+
+        public static void Write(string path, object content, SGCodeMod mod)
+        {
+            queue = queue.ContinueWith(_ =>
+            {
+                try
+                {
+                    string temporary = path + ".tmp";
+                    File.WriteAllText(temporary, JsonConvert.SerializeObject(content));
+                    for (int attempt = 0; ; attempt++)
+                        try
+                        {
+                            if (File.Exists(path)) File.Delete(path);
+                            File.Move(temporary, path);
+                            return;
+                        }
+                        catch (Exception exception) when (attempt < 40 && (exception is IOException || exception is UnauthorizedAccessException)) { Thread.Sleep(50); } // The client is reading it
+                }
+                catch (Exception exception) { Debug.LogError("[Claude Bridge] " + path + ": " + exception.Message); }
+            }, TaskScheduler.Default);
+        }
+    }
+}

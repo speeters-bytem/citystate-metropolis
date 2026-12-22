@@ -1,0 +1,74 @@
+# Claude Bridge
+
+A code mod for Citystate Metropolis that lets an outside program, such as Claude, read a running city and build in it. The mod and the program exchange JSON files in a folder on your own PC. The mod opens no network connection.
+
+This is an unofficial, player-made mod. Version 0.3 was built and used with game version Early Access v1.2.
+
+## What it can do
+
+| Area | Read | Change |
+|---|---|---|
+| Roads | position, length, style, traffic flow | build, curve, move junctions, remove |
+| Lots | use, residents, jobs, land value, air quality and more | zone homes, shops, offices, industry and services; remove |
+| Junctions | lights, signs, lanes | lights, signs, lane links |
+| Buses | users, buses and cost per line | add and remove lines |
+| Money | balance, cash flow, debt, demand and tax per group | tax rates |
+| Map | terrain heights | |
+
+It cannot change policies, or lay any transit other than buses.
+
+## Quick start
+
+You need the game on Windows, the [.NET SDK](https://dotnet.microsoft.com/download) to build the mod, and Python 3 for the client. The client uses only the standard library.
+
+1. Close the game, then build and install the mod from this folder:
+
+   ```
+   dotnet build -c Release -p:Deploy=true -p:GameDir="C:\Program Files (x86)\Steam\steamapps\common\Citystate Metropolis"
+   ```
+
+   Change `GameDir` to where your game is installed.
+2. Start the game and load a city.
+3. Check the connection:
+
+   ```
+   python bridge.py summary
+   ```
+
+4. Save a plan as `plan.json`. This one only asks for the price of a home lot, so it builds nothing. Replace the point with one beside a road in your city; `python bridge.py roads` lists the roads.
+
+   ```json
+   [
+     {"id": "price of a house", "type": "zone", "at": [1290, -770], "use": "R", "density": "Low", "quote": true}
+   ]
+   ```
+
+5. Send it:
+
+   ```
+   python bridge.py send plan.json
+   ```
+
+Without `"quote": true`, the same command builds the lot and charges the city. There is no undo, so save your city before you let a program build in it.
+
+## Documentation
+
+| Guide | Contents |
+|---|---|
+| [Setup](docs/SETUP.md) | Requirements, installing, options, updating, removing, troubleshooting |
+| [Client](docs/CLIENT.md) | Every `bridge.py` command, plan files, exit codes |
+| [Commands](docs/COMMANDS.md) | Every building command with its fields, an example and what it returns |
+| [Exported data](docs/DATA.md) | Every field of `state.json`, `lots.json` and `results.json` |
+| [How it works](docs/HOW-IT-WORKS.md) | The file protocol, the source files, limits, writing your own client |
+| [Best practices](BEST-PRACTICES.md) | What building a real city with the bridge taught us, with the experiment log |
+| [Changelog](CHANGELOG.md) | What each version added |
+
+## Safety
+
+- **Any program that runs under your Windows account can send commands**, because the bridge is an ordinary folder. Turn off "Accept commands" in the mod's options to make the bridge read-only.
+- **The bridge does not borrow by accident.** A lot, road or bus line that costs more than the balance is refused, unless the command has `"allowLoan": true`.
+- **Plans belong to one loaded city.** The mod refuses commands that were planned for another city, or before the city was loaded again.
+
+## Licence
+
+[MIT](LICENSE). You may use, change and share this mod, as long as you keep the copyright notice.
