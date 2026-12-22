@@ -173,6 +173,8 @@ Each branch has `road` (index), `from` (a point `[x, z]` in the direction of tha
 | `width`, `style`, `length` | See [road styles](#road-styles); length in metres |
 | `bridge`, `tunnel` | Whether it is one |
 | `flowMin`, `flowMean` | Traffic flow of its slowest lane and on average: 1 is free, near 0 is jammed. `null` while no traffic runs |
+| `carsParked` | Cars parked along the street |
+| `slowedByParking` | `true` when parked cars halve the speed on this street |
 
 ## lots.json
 
@@ -189,6 +191,7 @@ Each branch has `road` (index), `from` (a point `[x, z]` in the direction of tha
 | `landValueTooLow` | `true` when the land value is so far below that the building will be abandoned if it stays that way |
 | `residents`, `jobs`, `workers` | People who live there (for a service: its users), places to work, people who work there |
 | `capacity` | Places in a service building with its present staff. `null` for other lots |
+| `parking`, `carSpaces`, `carShare` | How well its parking meets the need, from 0 to 100; its own spaces; the share of its people who come by car, from 0 to 1 |
 | `monthlyCost`, `funding` | What a service building costs per month, and its funding in percent. `null` for other lots |
 | `floors`, `cells` | Height, and `[width, depth]` in cells of 6 m |
 | `road` | Index of the road it is reached by |

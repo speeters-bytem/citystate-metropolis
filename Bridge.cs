@@ -630,7 +630,8 @@ namespace ClaudeBridge
                         index = i, start = V(road.start), startHandle = V(road.startHandle), endHandle = V(road.endHandle), end = V(road.end),
                         mid = V(SGModEdit.PointOn(road, 0.5f)), road.startJunction, road.endJunction, road.width, road.style,
                         length = R(road.length), road.bridge, road.tunnel,
-                        flowMin = sampled ? R(flowMin[i]) : (float?)null, flowMean = sampled ? R(flowMean[i]) : (float?)null
+                        flowMin = sampled ? R(flowMin[i]) : (float?)null, flowMean = sampled ? R(flowMean[i]) : (float?)null,
+                        carsParked = RoadManager._.GetRoad(i)?.streetSpotsTaken, slowedByParking = RoadManager._.GetRoad(i)?.SlowedByStreetParking()
                     });
                 }
 
@@ -700,7 +701,8 @@ namespace ClaudeBridge
                     security = R(lot.realtime.security), qualityOfLife = R(lot.realtime.qualityOfLife), commute = R(lot.realtime.commuteWork), shopsNearby = R(lot.realtime.retailNearby),
                     productivity = R(lot.realtime.productivity), data.health, education = R(data.education), nature = R(lot.realtime.parksNature), environment = R(lot.realtime.environment),
                     landValueNeeded = lot.rci == RCI.S ? null : N(Economy.LandValueNeeded(lot.estate, data.floorsReal)), landValueTooLow = lot.rci != RCI.S && data.state == LotState.Built && World._.economy.LandValueIsTooLow(lot),
-                    capacity = lot.rci == RCI.S ? N(lot.GetServiceCapacity()) : null, monthlyCost = lot.rci == RCI.S ? N(data.GetServiceCost(data.workers)) : null, funding = lot.rci == RCI.S ? (int?)data.budget : null
+                    capacity = lot.rci == RCI.S ? N(lot.GetServiceCapacity()) : null, monthlyCost = lot.rci == RCI.S ? N(data.GetServiceCost(data.workers)) : null, funding = lot.rci == RCI.S ? (int?)data.budget : null,
+                    parking = N(lot.realtime.parking), carSpaces = lot.realtime.carSlots, carShare = N(lot.realtime.carShare)
                 });
             }
             return new { protocol = 1, city, month = World._.totalMonths, World._.day, lots = list };

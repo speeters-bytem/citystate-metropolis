@@ -4,6 +4,8 @@ python check.py            all problems
 python check.py --all      every service building and neighbourhood
 A service gives full quality up to its capacity and none at twice its capacity (the game shows it in red then).
 Capacity comes from the game (version 0.6 of the mod), or is estimated as workers x places per worker."""
+import json
+import pathlib
 import sys
 import bridge
 
@@ -64,6 +66,40 @@ def problems(lots, load=1.2, people=100):
     return out
 
 
+def parking(lots, limit=50, count=8):
+    """The buildings shortest of parking (from version 0.9 of the mod). 75 and up is enough; homes lose 0.2 quality of life per point under 100."""
+    short = sorted((lot for lot in lots if lot.get('parking') is not None and lot['state'] == 'Built' and lot['residents'] + lot['workers'] and lot['parking'] < limit), key=lambda lot: lot['parking'])
+    rows = [f"  {lot['estate'] if lot['service'] == 'None' else lot['service']} at {[round(lot['center'][0]), round(lot['center'][2])]}: parking {lot['parking']:.0f}, {lot['carSpaces']} own spaces, {lot['residents'] + lot['workers']} people" for lot in short[:count]]
+    return [f'Short of parking: {len(short)} buildings'] + rows if short else []
+
+
+def slowed(state, count=8):
+    """Streets where parked cars halve the speed: every street with cars parked along it that has no parking strips."""
+    roads = [road for road in state['roads'] if road.get('slowedByParking')]
+    roads.sort(key=lambda road: road['flowMean'] or 0)
+    return [f"Slowed by parked cars: {len(roads)} roads, the slowest " + ', '.join(f"{[round(v) for v in road['mid'][::2]]} ({road['carsParked']} cars, flow {road['flowMean']})" for road in roads[:count])] if roads else []
+
+
+BUS_LIMIT, BUS_MONTHS = 2, 6  # Highest cost per rider a month, and the months a new line gets to find its riders
+BUS_FILE = pathlib.Path(__file__).with_name('bus-lines.json')  # The month each line was first seen
+
+
+def buses(state):
+    """Per bus line: riders, buses and cost per rider, and whether it is old enough to be revised."""
+    seen = json.loads(BUS_FILE.read_text(encoding='utf-8')) if BUS_FILE.exists() else {}
+    known, rows = seen.setdefault(state['city'], {}), []
+    for line in state['transit']['lines']:
+        # A month in the future means an older save was loaded: count again from now
+        first = min(known.get(str(line['line']), state['month']), state['month'])
+        known[str(line['line'])] = first
+        months = state['month'] - first
+        cost = line['cost'] / line['users'] if line['users'] else float('inf')
+        note = '' if cost <= BUS_LIMIT else ', REVISE' if months >= BUS_MONTHS else f', still new: check again in {BUS_MONTHS - months} months'
+        rows.append(f"Bus line {line['line']}: {line['users']} riders, {line['buses']} of {line['wanted']} buses, {line['cost']:.0f} a month, {cost:.2f} per rider{note}")
+    BUS_FILE.write_text(json.dumps(seen, indent=1), encoding='utf-8')
+    return rows
+
+
 if __name__ == '__main__':
     lots = bridge.read('lots.json')['lots']
     if '--all' in sys.argv:
@@ -71,6 +107,7 @@ if __name__ == '__main__':
         for key, area in sorted(areas(lots).items()): print(key, area)
     else: print('\n'.join(problems(lots) + left(lots)) or 'No problems')
     state = bridge.read('state.json')
+    print('\n'.join(parking(lots) + slowed(state) + buses(state)))
     print('Monthly cost with 10 jobs:', {name: round(monthly(state, name, 10)) for name in COST})
     for name in PLACES:
         rows = [row for row in services(lots) if row[1] == name]

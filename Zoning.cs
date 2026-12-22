@@ -236,6 +236,13 @@ namespace ClaudeBridge
                 designer.floorMode = LotDesigner.FloorMode.Range;
                 designer.minFloorsX2.value = EstateUtils.FloorsToStep(estate, (int)command["minFloors"]);
             }
+            if (command["parking"] != null)
+            {
+                int percent = (int)command["parking"];
+                if (percent < designer.parkingFootprint.minValue * 10 || percent > designer.parkingFootprint.maxValue * 10) return "parking must be " + designer.parkingFootprint.minValue * 10 + " to " + designer.parkingFootprint.maxValue * 10 + ".";
+                designer.parkingFootprint.value = percent / 10;
+            }
+            if (command["garage"] != null) LotDesigner.booleans[1] = (bool)command["garage"]; // Parking under the building
             designer.SliderValueChanged();
 
             if (command["classes"] is JArray classes && use != RCI.S)

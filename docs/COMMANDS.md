@@ -99,6 +99,8 @@ Zones one lot, along the free road side nearest to `at` and within 30 m of it. P
 | `density` | no | `Low`, `Medium` (default) or `High` |
 | `width`, `depth` | no | Size in cells of 6 m. Default: the game's preset for this use and density |
 | `minFloors`, `maxFloors` | no | Limits to the height. `minFloors` does nothing for a service |
+| `parking` | no | The game's parking slider, in percent, in steps of 10. 50 is the game's norm |
+| `garage` | no | `true` puts the parking under the building. That costs 30% more for a service, and nothing extra for the rest |
 | `classes` | no | A list of `low`, `middle` and `upper`. Businesses only have `middle` and `upper`. Does nothing for a service |
 | `quote`, `maxCost`, `allowLoan` | no | See [money](#rules-for-every-command) |
 
@@ -116,6 +118,7 @@ Returns `settings`, `roadPoint`, `lots` and `cost`. With `quote` it returns `quo
 
 - Homes and businesses are built when there is demand. Services are built at once.
 - The game picks the building, and may pick another one the next time. Set `maxCost` when the price matters.
+- `parking` and `garage` have not been tested in the game yet.
 - The game may make a lot smaller to fit. The result has its real size.
 - Highways, footpaths and roads with the `Highspeed` sidewalk cannot be zoned along.
 - Zoning right after building the road can be refused. Send roads and lots as separate batches.

@@ -14,6 +14,8 @@ The build uses the game's own assemblies from your installation. They are not in
 
 ## Install
 
+Without building: subscribe on the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3861179307) and restart the game. That version can be older than this repository. To build it yourself:
+
 1. Close the game. Code mods load once, when the game starts.
 2. In this folder, run:
 
@@ -21,7 +23,7 @@ The build uses the game's own assemblies from your installation. They are not in
    dotnet build -c Release -p:Deploy=true -p:GameDir="<Steam library>\steamapps\common\Citystate Metropolis"
    ```
 
-   You can leave out `GameDir` once the default in `ClaudeBridge.csproj` is right for your PC. Without `Deploy=true` the command only compiles.
+   You can leave out `GameDir` once the default in `ClaudeBridge.csproj` is right for your PC. Without `Deploy=true` the command only compiles. Installing also runs a small Python script, so `python` must work as a command.
 3. Start the game. The Mods window lists "Claude Bridge", with a badge that says it contains code.
 4. Load a city and run `python bridge.py summary`.
 

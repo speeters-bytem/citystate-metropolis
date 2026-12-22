@@ -50,12 +50,14 @@ The exit code is 0 when every command was done. It is 1 when something was refus
 
 ## Finding problems with check.py
 
-`check.py` reads the exported files and lists what the city averages hide. It changes nothing in the city.
+`check.py` reads the exported files and lists what the city averages hide. It changes nothing in the city. It remembers when it first saw each bus line in `bus-lines.json`, next to the script.
 
 | Command | What it does |
 |---|---|
 | `python check.py` | Lists services used above 120%, services with fewer than 70% of their jobs filled, neighbourhoods with low scores, abandoned buildings with the reason, and buildings whose land value is too low |
 | `python check.py --all` | Lists every school, hospital, police station and neighbourhood |
+
+Both also list the buildings shortest of parking, streets slowed by parked cars, and the cost per rider of each bus line. A line that still costs more than 2 per rider per month after six months is marked `REVISE`. Both limits are choices of one player; you can change them in the script.
 
 Both end with what a building with 10 jobs costs per month for each kind of service, and the users and places per kind. Capacity comes from the game; the costs are estimates, from rules read in Early Access v1.2. A neighbourhood is a square of about 200 m.
 

@@ -25,6 +25,7 @@
 
   <Target Name="Deploy" AfterTargets="Build" Condition="'$(Deploy)' == 'true'">
     <MakeDir Directories="$(ModFolder)" />
+    <Exec Command="python -B keep_workshop_id.py &quot;$(ModFolder)\mod.json&quot;" />
     <Copy SourceFiles="$(TargetPath);mod.json;BEST-PRACTICES.md" DestinationFolder="$(ModFolder)" />
     <Message Importance="High" Text="Deployed to $(ModFolder): code mods load at the next launch." />
   </Target>

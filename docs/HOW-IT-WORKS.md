@@ -45,6 +45,7 @@ Any language that can read and write JSON files will do. `send` in [bridge.py](.
 | `Money.cs` | Game speed, the sovereign fund, the loan, and the pause before the money runs out |
 | `ScreenText.cs` | The line with coordinates and direction at the top of the screen, and the captions at the bottom |
 | `bridge.py` | The client |
+| `keep_workshop_id.py` | Runs during an install: keeps the Workshop number of the installed mod |
 | `street.py` | Finds lots that would leave if their street lost its trees |
 | `check.py` | Finds overloaded services and weak neighbourhoods in the exported files |
 | `mod.json` | The mod's name, version and id. The id also names the exchange folder, so do not change it |

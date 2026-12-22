@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9 (2026-12-22)
+
+- `state.json`: `carsParked` and `slowedByParking` per road. `lots.json`: `parking`, `carSpaces` and `carShare` per lot.
+- `zone` and `zone_row` take `parking`, the game's parking slider, and `garage` for parking under the building. **Not tested in the game yet.**
+- `check.py` lists the buildings shortest of parking, the streets where parked cars slow the traffic, and the cost per rider of each bus line.
+- Installing keeps the Workshop number that the game wrote into the installed mod.
+- The mod is on the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3861179307). The guides explain how to use it without building.
+- Best practices: parking, bus lines that cost too much, and large roads for industry.
+
 ## Documentation (2026-12-22)
 
 - [AGENTS.md](AGENTS.md): a guide for any AI assistant, from a PC with only the game to building in a city. The README has a text to paste.

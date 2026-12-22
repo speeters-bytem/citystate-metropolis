@@ -30,14 +30,14 @@ dotnet --list-sdks
 python --version
 ```
 
-You need a .NET SDK (built with 10) and Python 3. If one is missing, ask the player, then install it and open a new terminal:
+You need Python 3, and a .NET SDK (built with 10) if you build the mod yourself. If one is missing, ask the player, then install it and open a new terminal:
 
 ```powershell
 winget install --id Microsoft.DotNet.SDK.10 -e
 winget install --id Python.Python.3.14 -e
 ```
 
-If `python` opens the Microsoft Store or prints nothing, Python is not installed. If `python` is not found but `py` is, use `py`.
+If `python` opens the Microsoft Store or prints nothing, Python is not installed. The build and the client both need `python` to work as a command.
 
 ### Get this repository
 
@@ -58,9 +58,14 @@ $game
 
 If this prints nothing, ask the player: in Steam, right-click the game > Manage > Browse local files.
 
-### Build and install the mod
+### Install the mod: subscribe or build
 
-There is no ready-made download, so you build the mod from this folder. That takes one command. The build uses files of the installed game, so it works only on a PC that has the game.
+Choose one with the player:
+
+- **Subscribe on the Steam Workshop.** The player opens the [Workshop page](https://steamcommunity.com/sharedfiles/filedetails/?id=3861179307), presses Subscribe and restarts the game. You then need no .NET SDK. The Workshop version can be older than this repository: when a command is refused as an unknown type, build the mod instead.
+- **Build it from this folder.** That gives the newest version and takes one command. The build uses files of the installed game, so it works only on a PC that has the game. When the player has both, the game uses the one you built.
+
+To build:
 
 1. The game must be closed. Check it, and ask the player to save and close it if this prints a process:
 

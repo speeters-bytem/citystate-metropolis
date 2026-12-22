@@ -2,14 +2,14 @@
 
 A code mod for Citystate Metropolis that lets an outside program, such as Claude, read a running city and build in it. The mod and the program exchange JSON files in a folder on your own PC. The mod opens no network connection.
 
-This is an unofficial, player-made mod. Version 0.8 was built and used with game version Early Access v1.2.
+This is an unofficial, player-made mod. Version 0.9 was built and used with game version Early Access v1.2.
 
 ## What it can do
 
 | Area | Read | Change |
 |---|---|---|
-| Roads | position, length, style, traffic flow | build, curve, move junctions, remove |
-| Lots | use, residents, jobs, land value, air quality and more | zone homes, shops, offices, industry and services; remove |
+| Roads | position, length, style, traffic flow, parked cars | build, curve, move junctions, remove |
+| Lots | use, residents, jobs, land value, air quality, parking and more | zone homes, shops, offices, industry and services; remove |
 | Services | capacity, users, monthly cost and funding per building | expand a building, set its funding |
 | Junctions | lights, signs, lanes | lights, signs, lane links |
 | Buses | users, buses and cost per line | add and remove lines, ask people to rethink their trip |
@@ -37,6 +37,8 @@ Do not build anything until I have told you what I want.
 The assistant installs the mod with the game closed. You save and close the game, start it again, and load your city. [AGENTS.md](AGENTS.md) is the full guide it follows.
 
 ## Quick start
+
+The mod is also on the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3861179307). If you subscribe to it there, restart the game and continue with step 2; you then need Python and this folder, but not the .NET SDK. The Workshop version can be older than this one.
 
 You need the game on Windows, the [.NET SDK](https://dotnet.microsoft.com/download) to build the mod, and Python 3 for the client. The client uses only the standard library.
 
