@@ -41,7 +41,9 @@ Any language that can read and write JSON files will do. `send` in [bridge.py](.
 | `Transit.cs` | Bus lines, through the game's line tool, and `rethink_trips` |
 | `Props.cs` | Trees, benches and other props |
 | `Junctions.cs` | Lights, signs and lanes |
+| `Money.cs` | Game speed, the sovereign fund, the loan, and the pause before the money runs out |
 | `bridge.py` | The client |
+| `check.py` | Finds overloaded services and weak neighbourhoods in the exported files |
 | `mod.json` | The mod's name, version and id. The id also names the exchange folder, so do not change it |
 | `ClaudeBridge.csproj` | Build and install |
 

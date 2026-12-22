@@ -39,6 +39,7 @@ In the game: Mods > Installed > Options.
 |---|---|---|
 | Accept commands | on | Off: the mod still exports the city, but leaves `commands.json` alone |
 | Charge the city budget | on | Off: roads, lots, bus lines and demolition are free. A lot must still be affordable when it is zoned, because the game charges it first and the mod then gives the money back |
+| Pause when the money runs out | on | At the start of a month, pauses the game when the city loses money and the cash lasts less than three months. The reason is in `alarm` in `state.json`. It works even when "Accept commands" is off |
 
 ## Update
 
@@ -65,6 +66,7 @@ The exchange folder and the options are in `ModSettings\353d434897df4684885a6370
 | "A tool is open in the game" | Close the building tool, and approve or cancel lots that wait for approval. The mod waits a minute before it gives up |
 | "This game version changed the zoning tool" | The mod needs an update for this version of the game |
 | `flowMin` and `flowMean` are `null` | No traffic is running yet |
+| The game pauses by itself at the start of a month | The city is running out of money. Read `alarm` in `state.json`, or turn off "Pause when the money runs out" |
 | The game no longer starts | Start it with the Steam launch option `--no-code-mods`, turn the mod off, then clear the option |
 
 The game's log is `%USERPROFILE%\AppData\LocalLow\Andy Sztark\Citystate Metropolis\Player.log`. Lines from this mod start with `[Code Mod: Claude Bridge]`.

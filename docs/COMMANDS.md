@@ -31,9 +31,9 @@ The price of a road is estimated from its length for the loan check, and charged
 | [`add_road`](#add_road) | [`zone`](#zone) | [`set_signals`](#set_signals) | [`set_tax`](#set_tax) |
 | [`remove_road`](#remove_road) | [`zone_row`](#zone_row) | [`inspect_junction`](#inspect_junction) | [`probe`](#probe) |
 | [`move_junction`](#move_junction) | [`remove_lot`](#remove_lot) | [`set_lanes`](#set_lanes) | [`export`](#export) |
-| [`set_road_curve`](#set_road_curve) | [`add_props`](#add_props) | [`add_bus_line`](#add_bus_line) | |
-| | [`remove_props`](#remove_props) | [`remove_bus_line`](#remove_bus_line) | |
-| | | [`rethink_trips`](#rethink_trips) | |
+| [`set_road_curve`](#set_road_curve) | [`add_props`](#add_props) | [`add_bus_line`](#add_bus_line) | [`set_speed`](#set_speed) |
+| | [`remove_props`](#remove_props) | [`remove_bus_line`](#remove_bus_line) | [`move_fund`](#move_fund) |
+| | | [`rethink_trips`](#rethink_trips) | [`repay_loan`](#repay_loan) |
 
 ## Roads
 
@@ -135,7 +135,7 @@ Removes the lot with its center within 5 m of `at`. Use `center` from `lots.json
 
 ## Parks
 
-A park is a group of props: trees, benches, planters, a playground. The game counts each one as nature for the homes within about 250 m. These two commands are new in 0.4 and have not been tested in the game yet.
+A park is a group of props: trees, benches, planters, a playground. The game counts each one as nature for the homes within about 250 m.
 
 ### add_props
 
@@ -157,7 +157,7 @@ A prop costs 60, plus upkeep every month. Returns `placed`, `blocked` (the point
 
 ### remove_props
 
-Removes **every** placed prop within `radius` metres of `at`, also those the player placed by hand. `radius` is 2 by default and at most 100. Returns `removed`. The bridge gives no refund.
+Removes **every** placed prop within `radius` metres of `at`, also those the player placed by hand. `radius` is 2 by default and at most 100. Returns `removed`. The bridge gives no refund. This command has not been tested in the game yet.
 
 ```json
 [{"type": "remove_props", "at": [1043, -692], "radius": 2}]
@@ -284,6 +284,32 @@ Sets the tax rate of one group.
 ```
 
 Returns `was` and `rate`.
+
+### set_speed
+
+`speed` is 0 to pause, or 1, 2 or 3 for the game's three speeds. Commands are still picked up while the game is paused, so the same command starts it again. Starting the game clears `alarm` in `state.json`. Returns `was`, the speed before.
+
+```json
+[{"type": "set_speed", "speed": 0}]
+```
+
+### move_fund
+
+Moves money between the balance and the sovereign fund, the city's savings account. `amount` is a whole number: above 0 deposits, below 0 withdraws. The command is refused when the balance or the fund holds less than that. Deposits have not been tested in the game yet.
+
+```json
+[{"type": "move_fund", "amount": -5000}]
+```
+
+Returns `balance`, `fund` and `loan` as they are afterwards.
+
+### repay_loan
+
+Repays `amount` of the loan, a whole number above 0. It is refused when there is no loan, or when the balance is too low. Returns the same as `move_fund`. Not tested in the game yet.
+
+```json
+[{"type": "repay_loan", "amount": 1000}]
+```
 
 ### probe
 

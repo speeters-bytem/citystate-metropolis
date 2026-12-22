@@ -24,7 +24,9 @@ Points are `[x, y, z]` in metres, where y is the height, unless this page says `
 | `exportedAtUtc` | Real time of the export |
 | `gameVersion` | Version of the game |
 | `month`, `day` | Game time: months since the start, and the day of the month |
-| `acceptsCommands`, `chargesBudget` | The mod's two options |
+| `acceptsCommands`, `chargesBudget` | Two of the mod's options |
+| `speed` | 0 when the game is paused, otherwise 1 to 3 |
+| `alarm` | Why the mod paused the game, or `null`. It stays until `set_speed` starts the game again |
 | `cursor` | The point on the ground under the mouse |
 | `terrains` | The map tiles, each with `min` (corner) and `size` |
 
@@ -45,7 +47,7 @@ The game's city scores, from 0 to 100, higher is better: `QoL` (quality of life)
 
 ### budget
 
-`balance`, `monthlyCashFlow`, `totalTaxRevenue`, `totalExpenses`, `debtTotal`, `gdp` and `inflationRate` (percent).
+`balance`, `monthlyCashFlow`, `totalTaxRevenue`, `totalExpenses`, `roadsUpkeep`, `debtTotal`, `fund` (the sovereign fund), `gdp` and `inflationRate` (percent).
 
 ### estates
 

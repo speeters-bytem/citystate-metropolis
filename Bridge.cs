@@ -20,7 +20,7 @@ namespace ClaudeBridge
     public class BridgeMod : SGCodeMod
     {
         [Serializable]
-        public class Settings { public bool acceptCommands = true; public bool chargeBudget = true; }
+        public class Settings { public bool acceptCommands = true; public bool chargeBudget = true; public bool pauseWhenBroke = true; }
 
         public Settings settings;
         BridgeRunner runner;
@@ -31,7 +31,12 @@ namespace ClaudeBridge
             try { Harmony.PatchAll(typeof(BridgeMod).Assembly); ZoningJob.patched = true; }
             catch (Exception exception) { LogError("Zoning is off, the rest works: " + exception); }
             SGModAPI.DayPassed += () => { if (runner != null) runner.RequestExport(false); };
-            SGModAPI.MonthStarted += () => { if (runner != null) runner.RequestExport(true); };
+            SGModAPI.MonthStarted += () =>
+            {
+                if (runner == null) return;
+                if (settings.pauseWhenBroke) Money.Guard(World._.totalMonths, 3);
+                runner.RequestExport(true);
+            };
             SGModAPI.TrafficUpdated += () => { if (runner != null) runner.SampleFlow(); };
         }
 
@@ -58,6 +63,7 @@ namespace ClaudeBridge
             ui.AddHeader("Claude Bridge");
             ui.AddToggle("Accept commands", settings.acceptCommands, on => { settings.acceptCommands = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Charge the city budget", settings.chargeBudget, on => { settings.chargeBudget = on; SGModSettings.Save(this, settings); });
+            ui.AddToggle("Pause when the money runs out", settings.pauseWhenBroke, on => { settings.pauseWhenBroke = on; SGModSettings.Save(this, settings); });
         }
     }
 
@@ -251,6 +257,9 @@ namespace ClaudeBridge
                 case "zone_row": StartZoning(command, data, true, out error); break;
                 case "remove_lot": RemoveLot(command, data, out error); break;
                 case "set_tax": SetTax(command, data, out error); break;
+                case "set_speed": Money.SetSpeed(command, data, out error); break;
+                case "move_fund": Money.MoveFund(command, data, out error); break;
+                case "repay_loan": Money.Repay(command, data, out error); break;
                 case "add_bus_line": AddBusLine(command, data, out error); break;
                 case "rethink_trips": Transit.RethinkTrips(command, data, out error); break;
                 case "remove_bus_line": Transit.RemoveLine(command, out error); break;
@@ -598,7 +607,8 @@ namespace ClaudeBridge
                 },
                 scores = new[] { Indicator.QoL, Indicator.LandValue, Indicator.Traffic, Indicator.Commute, Indicator.Health, Indicator.Education, Indicator.Employment, Indicator.Productivity, Indicator.Security, Indicator.Pollution, Indicator.Wealth }
                     .ToDictionary(indicator => indicator.ToString(), indicator => N(World.GetIndicator(indicator))),
-                budget = new { budget.balance, budget.monthlyCashFlow, budget.totalTaxRevenue, budget.totalExpenses, budget.debtTotal, budget.gdp, budget.inflationRate },
+                speed = MainInterface._.gameSpeed, alarm = Money.alarm,
+                budget = new { fund = budget.reservesTotal, roadsUpkeep = budget.roadsUpkeep, budget.balance, budget.monthlyCashFlow, budget.totalTaxRevenue, budget.totalExpenses, budget.debtTotal, budget.gdp, budget.inflationRate },
                 estates = world.estateManager.estates.Where(estate => estate.maxDemand != 0 || estate.population != 0).Select(estate => new
                 {
                     type = estate.estate.ToString(), estate.demand, estate.maxDemand, estate.population, estate.taxRate, estate.taxIncome, estate.expenses
