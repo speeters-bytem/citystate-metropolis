@@ -44,6 +44,15 @@ def areas(lots, size=200):
     return found
 
 
+def left(lots):
+    """Businesses and homes that left or are about to: how many of each kind, why, and where the first few are."""
+    groups = {}
+    for lot in lots:
+        why = lot['state'][9:] if lot['state'].startswith('Abandoned') else 'land value too low, will leave' if lot.get('landValueTooLow') else None
+        if why: groups.setdefault((lot['estate'], why), []).append([round(lot['center'][0]), round(lot['center'][2])])
+    return [f'{len(places)} x {estate} {why}, at {places[:4]}' for (estate, why), places in sorted(groups.items(), key=lambda item: -len(item[1]))]
+
+
 def problems(lots, load=1.2, people=100):
     out = []
     for used, name, places, users, workers, jobs, at in services(lots):
@@ -60,7 +69,7 @@ if __name__ == '__main__':
     if '--all' in sys.argv:
         for row in services(lots): print(f'{row[0]:5.0%}', *row[1:])
         for key, area in sorted(areas(lots).items()): print(key, area)
-    else: print('\n'.join(problems(lots)) or 'No problems')
+    else: print('\n'.join(problems(lots) + left(lots)) or 'No problems')
     state = bridge.read('state.json')
     print('Monthly cost with 10 jobs:', {name: round(monthly(state, name, 10)) for name in COST})
     for name in PLACES:

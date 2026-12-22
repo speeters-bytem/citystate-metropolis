@@ -38,6 +38,7 @@ namespace ClaudeBridge
             chosen.SetValue(Census._, lot);
             Census._.ExpandServiceBuilding();
             if (lot.data.floorsReal != floors) error = "The game refused it.";
+            else data["built"] = true;
         }
 
         // Funding changes the cost and the quality of one building in the same proportion

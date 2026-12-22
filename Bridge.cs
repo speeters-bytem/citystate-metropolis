@@ -20,7 +20,7 @@ namespace ClaudeBridge
     public class BridgeMod : SGCodeMod
     {
         [Serializable]
-        public class Settings { public bool acceptCommands = true; public bool chargeBudget = true; public bool pauseWhenBroke = true; public bool showPosition = true; public bool followWork = true; }
+        public class Settings { public bool acceptCommands = true; public bool chargeBudget = true; public bool pauseWhenBroke = true; public bool showPosition = true; public bool followWork = true; public bool showCaptions = true; }
 
         public Settings settings;
         BridgeRunner runner;
@@ -43,7 +43,7 @@ namespace ClaudeBridge
         public override void OnSceneReady()
         {
             runner = new GameObject("Claude Bridge").AddComponent<BridgeRunner>();
-            runner.gameObject.AddComponent<PositionLine>().settings = settings;
+            runner.gameObject.AddComponent<ScreenText>().settings = settings;
             runner.Init(this, Path.Combine(SettingsFolder, "bridge"));
         }
 
@@ -67,6 +67,7 @@ namespace ClaudeBridge
             ui.AddToggle("Pause when the money runs out", settings.pauseWhenBroke, on => { settings.pauseWhenBroke = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Show coordinates and direction", settings.showPosition, on => { settings.showPosition = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Move the camera to the work", settings.followWork, on => { settings.followWork = on; SGModSettings.Save(this, settings); });
+            ui.AddToggle("Show what is being built and why", settings.showCaptions, on => { settings.showCaptions = on; SGModSettings.Save(this, settings); });
         }
     }
 
@@ -89,6 +90,8 @@ namespace ClaudeBridge
         bool flowWanted, flowReady;
         int exportWait;
         float[] flowMin = new float[0], flowMean = new float[0];
+
+        static readonly HashSet<string> silent = new HashSet<string> { "look_at", "say", "probe", "export", "inspect_junction", "set_speed", "rethink_trips" };
 
         string batchId;                     // null: no batch running
         JArray commands;
@@ -232,9 +235,23 @@ namespace ClaudeBridge
         {
             WriteResults(status, message);
             mod.Log("Batch " + batchId + " " + status + ": " + (results.Count - failed) + " ok, " + failed + " refused. " + message);
-            if (ready && status != "rejected") SGModAPI.Notify("Claude: " + (results.Count - failed) + " done, " + failed + " refused", 3);
+            if (ready && status != "rejected") Announce();
             batchId = null;
             RequestExport(true);
+        }
+
+        // On the player's screen: only what was meant to change the city. Price checks and questions stay silent
+        void Announce()
+        {
+            int done = 0, impossible = 0;
+            for (int i = 0; i < results.Count && i < commands.Count; i++)
+            {
+                JObject command = commands[i] as JObject;
+                if (command == null || ((bool?)command["quote"] ?? false) || silent.Contains((string)command["type"])) continue;
+                if ((bool)((Dictionary<string, object>)results[i])["ok"]) done++; else impossible++;
+            }
+            if (done + impossible == 0) return;
+            SGModAPI.Notify("Claude: " + done + " done" + (impossible > 0 ? ", " + impossible + " not possible here" : ""), 3);
         }
 
         void WriteResults(string status, string message)
@@ -263,7 +280,7 @@ namespace ClaudeBridge
                 case "set_speed": Money.SetSpeed(command, data, out error); break;
                 case "move_fund": Money.MoveFund(command, data, out error); break;
                 case "repay_loan": Money.Repay(command, data, out error); break;
-                case "expand_service": Services.Expand(LotAt(command), command, Budget._.balance, !mod.settings.chargeBudget || ((bool?)command["allowLoan"] ?? false), data, out error); break;
+                case "expand_service": Services.Expand(LotAt(command), command, Budget._.balance, !mod.settings.chargeBudget || ((bool?)command["allowLoan"] ?? false), data, out error); if (error == null && data.ContainsKey("built")) { spent += (double)data["price"]; data["cost"] = data["price"]; } break;
                 case "set_funding": Services.SetFunding(LotAt(command), command, data, out error); break;
                 case "add_bus_line": AddBusLine(command, data, out error); break;
                 case "rethink_trips": Transit.RethinkTrips(command, data, out error); break;
@@ -273,6 +290,7 @@ namespace ClaudeBridge
                 case "set_signals": Junctions.SetSignals(command, Anchor(command["at"], "at"), data, out error); break;
                 case "set_lanes": Junctions.SetLanes(command, Anchor(command["at"], "at"), data, out error); break;
                 case "inspect_junction": Junctions.Inspect(Anchor(command["at"], "at"), data, out error); break;
+                case "say": Say(command, data, out error); break;
                 case "look_at": LookAt(command, data, out error); break;
                 case "probe": Probe(command, data, out error); break;
                 case "export": error = null; break; // Every batch ends with an export
@@ -404,6 +422,17 @@ namespace ClaudeBridge
             error = null;
             data["moved"] = mod.settings.followWork;
             if (mod.settings.followWork) Metropolis_Camera._.MoveCameraTo(at, false, distance);
+            if (Has(command["text"])) Say(command, data, out error);
+        }
+
+        // A caption for whoever watches: what is being built, and why
+        void Say(JObject command, Dictionary<string, object> data, out string error)
+        {
+            string text = ((string)command["text"] ?? "").Trim();
+            error = text.Length == 0 ? "text is empty." : text.Length > ScreenText.MaxLength ? "text has " + text.Length + " characters, more than " + ScreenText.MaxLength + "." : null;
+            if (error != null) return;
+            data["shown"] = mod.settings.showCaptions;
+            GetComponent<ScreenText>().Show(text, Mathf.Clamp((float?)command["seconds"] ?? 0, 0, 60));
         }
 
         void RemoveLot(JObject command, Dictionary<string, object> data, out string error)
@@ -670,6 +699,7 @@ namespace ClaudeBridge
                     road = data.accessAllRoadsIndex, landValue = R(lot.realtime.landValue), airQuality = R(lot.realtime.airQuality), quietness = R(lot.realtime.quietness),
                     security = R(lot.realtime.security), qualityOfLife = R(lot.realtime.qualityOfLife), commute = R(lot.realtime.commuteWork), shopsNearby = R(lot.realtime.retailNearby),
                     productivity = R(lot.realtime.productivity), data.health, education = R(data.education), nature = R(lot.realtime.parksNature), environment = R(lot.realtime.environment),
+                    landValueNeeded = lot.rci == RCI.S ? null : N(Economy.LandValueNeeded(lot.estate, data.floorsReal)), landValueTooLow = lot.rci != RCI.S && data.state == LotState.Built && World._.economy.LandValueIsTooLow(lot),
                     capacity = lot.rci == RCI.S ? N(lot.GetServiceCapacity()) : null, monthlyCost = lot.rci == RCI.S ? N(data.GetServiceCost(data.workers)) : null, funding = lot.rci == RCI.S ? (int?)data.budget : null
                 });
             }

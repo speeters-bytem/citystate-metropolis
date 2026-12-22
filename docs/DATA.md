@@ -184,7 +184,9 @@ Each branch has `road` (index), `from` (a point `[x, z]` in the direction of tha
 | `center` | Position. Use it for `remove_lot` |
 | `estate` | See [building types](#building-types) |
 | `service` | The service, or `None` |
-| `state` | Such as `Constructing`, `Built`, `Upgrading` or `AbandonedLowDemand` |
+| `state` | Such as `Constructing`, `Built`, `Upgrading` or `AbandonedLowDemand`. The word after `Abandoned` is the reason |
+| `landValueNeeded` | The land value this building needs, from its type and floors. `null` for services |
+| `landValueTooLow` | `true` when the land value is so far below that the building will be abandoned if it stays that way |
 | `residents`, `jobs`, `workers` | People who live there (for a service: its users), places to work, people who work there |
 | `capacity` | Places in a service building with its present staff. `null` for other lots |
 | `monthlyCost`, `funding` | What a service building costs per month, and its funding in percent. `null` for other lots |

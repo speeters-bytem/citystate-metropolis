@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8 (2026-12-22)
+
+- Captions: `say` shows a text at the bottom of the screen, such as what is being built and why. `look_at` takes the same `text`. The new option "Show what is being built and why" turns captions off.
+- The message in the game after a batch is clearer ("Claude: 6 done, 2 not possible here"), and no longer appears for quotes and commands that only read.
+- `lots.json`: `landValueNeeded` and `landValueTooLow`.
+- `check.py` lists abandoned buildings with the reason, and buildings that will leave because their land value is too low.
+- The price of `expand_service` now counts in `charged`.
+- Best practices: the land value each building type needs, no offices near factories, checking demand before zoning, and enough buses per line.
+
 ## 0.7 (2026-12-22)
 
 - A line at the top of the screen shows the coordinates under the mouse and the direction the camera faces.

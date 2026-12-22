@@ -36,7 +36,7 @@ A `quote` for a road or an expansion is refused when it costs more than the bala
 | [`set_road_curve`](#set_road_curve) | [`add_props`](#add_props) | [`add_bus_line`](#add_bus_line) | [`set_speed`](#set_speed) |
 | | [`remove_props`](#remove_props) | [`remove_bus_line`](#remove_bus_line) | [`move_fund`](#move_fund) |
 | | [`expand_service`](#expand_service), [`set_funding`](#set_funding) | [`rethink_trips`](#rethink_trips) | [`repay_loan`](#repay_loan) |
-| | | | [`look_at`](#look_at) |
+| | | | [`look_at`](#look_at), [`say`](#say) |
 
 ## Roads
 
@@ -190,7 +190,7 @@ Adds floors to a service building, as the Expand button in the game does. That g
 | `extraMonthly` | An estimate of the extra cost per month |
 | `staffed` | The part of the jobs that is filled now. A building short of staff gains little from more floors |
 
-The game charges the price itself, so it is not in `charged` in `results.json`, and the option "Charge the city budget" does not change it. An expansion is refused when the building is at its largest or still under construction.
+The game charges the price itself, so the option "Charge the city budget" does not change it. After building, the result also has `built` and `cost`. An expansion is refused when the building is at its largest or still under construction.
 
 ### set_funding
 
@@ -352,13 +352,23 @@ Repays `amount` of the loan, a whole number above 0. It is refused when there is
 
 ### look_at
 
-Moves the camera to `at`. `distance` is how far away it stays, 60 to 2000, default 300. Put it before the commands that build there to watch them.
+Moves the camera to `at`. `distance` is how far away it stays, 60 to 2000, default 300. Put it before the commands that build there to watch them. With `text`, and optionally `seconds`, it also shows a caption, as [`say`](#say) does.
 
 ```json
-[{"type": "look_at", "at": [1040, -850], "distance": 400}]
+[{"type": "look_at", "at": [1040, -850], "distance": 400, "text": "A new street with homes, because demand for them is high"}]
 ```
 
-Returns `moved`. It is `false` when the option "Move the camera to the work" is off; the command then does nothing, and is not refused.
+Returns `moved`. It is `false` when the option "Move the camera to the work" is off; the camera then stays where it is, and the command is not refused. A caption still shows.
+
+### say
+
+Shows a caption at the bottom of the screen, for whoever is watching. `text` has at most 200 characters. `seconds` is how long it stays, at most 60; without it, the caption stays long enough to read. A new caption replaces the last one.
+
+```json
+[{"type": "say", "text": "Widening this road, because it is jammed", "seconds": 10}]
+```
+
+Returns `shown`. It is `false` when the option "Show what is being built and why" is off.
 
 ### probe
 

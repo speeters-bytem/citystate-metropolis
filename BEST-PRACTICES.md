@@ -59,6 +59,7 @@ In practice, before growing further, check all of these and work on the weakest 
 - Highways and footpaths cannot have lots. [code]
 - A default lot is 8 cells = 48 m deep. Two rows fit back to back with exactly 96 m between road edges, so 108 m between the centre lines of 12 m roads. [test]
 - Check that every road order succeeded, and that the new street is connected, before zoning along it. A street whose link was refused filled with about 480 people, who left within a month: 11 homes were abandoned. After linking it, 6 refilled in about two months and 5 had to be replaced. [test]
+- Zone along a new road in the next batch, not in the same one: ten lots were refused with "No lot fits" right after the road was built, and fitted a minute later. [test]
 - Leave the gap for the next link road free when zoning: an apartment row covered the end of the link at x 1144. [test]
 - Zoning straight after building roads can be refused ("No lot fits", "overlaps roads"). The same orders worked in a second batch shortly after. Send roads and lots as separate batches, and repeat a refusal once before believing it. [test, cause unknown]
 - Plan the width up front: the bridge cannot widen a road that has lots. [code] The guides advise 18 m where growth is expected and 12 m for quiet streets. [guide]
@@ -80,6 +81,8 @@ In practice, before growing further, check all of these and work on the weakest 
   - The walk must be short: |dx| + |dz| up to 400 m to the stop, and at most 480 m along the pavement, counting the whole length of the first and last road. Highway-style roads (style 3 at 18 and 24 m) have no pavement: no stops, and nobody walks along them.
   - The ride must beat the car plus a margin. A long loop in one direction is too slow for about half the trips [simulated]. Ask people when traffic flows: during the jam just after loading only 1 in 200 took the bus, later 48 in 1,068.
 - One stop per road and side per line. Prefer short loops through home streets, offices and factories: 1,780 m with 8 stops cost 4,180 and about 820 a month with 2 buses, and had 78 riders within 3 months. [data]
+- **Give the lines enough buses.** Depots limit them: a 4x8 depot holds up to 8 buses and costs only 184 a month itself; each bus about 290. With 11 of 19 wanted buses, three lines carried 1,474 people; with a third depot and all buses, 3,044 (15% of workers) five months later. No ticket income in the code. [data]
+- **Ask why people don't ride.** `rethink_trips` counts who has no stop near home or work: 870 of 1,000 had none near home, so a new loop there was the fix. [data]
 - A jammed three-way junction blocks all three roads. Taking out one leg, which made it a corner, and adding three links elsewhere took the traffic score from 58 to 83. [test, both together]
 - A new junction needs clear distance from the next one: 13 m was refused, 28 m worked. [test]
 - Several districts behind one 12 m road jam it: at about 9,500 residents the only road south from the north fell to a flow of 0.38. A ring road on the east side (3,601) helped a little, a 41 m link to the older district (309) helped most: 0.44 to 0.69 in a month and a half. Look for short missing links first. [test]
@@ -105,6 +108,10 @@ In practice, before growing further, check all of these and work on the weakest 
 - Keep big plants on the centre line of the strip: lots are 6 m per cell, so 8 cells deep is 48 m. A strip of 16 m has no room for a path besides the plants. [tested]
 
 ## Land value, pollution and quality of life
+
+- **No offices within 100 m of factories.** Offices at z -1527, 65 m from the factories at z -1463, have air 8 to 16 and land value 8 to 22. The game warns when land value is more than 10 below what the floors need (a minimum per building type + about 2 per floor) and the lot is abandoned after five such checks. One street further (130 m) air is 24 to 53. Homes at 245 m have 77 to 84. Give the first 100 m to pumps, landfills and depots, which don't need land value. [data, code]
+- **Land value a building needs**, from the game: a minimum per type (BI, BR, LC 0; BO 10; MC 20; AI 25; AO 40; AR 50) + about 2 per floor. It leaves when it is more than 10 short. So basic factories and basic shops can stand almost anywhere, basic offices of 2 floors from 4 on, while skilled work and middle income homes need better places. [game, exported from 0.8 on]
+- **Low demand empties more offices than low land value.** With demand for basic offices at -70, 10 of 64 stood abandoned for lack of demand and 1 for land value. Check demand per type before zoning, not only unemployment. `check.py` lists what left and why. [data]
 
 - Value comes from the building (30%), clean air (20%), building layout (17.5%), road (15%), safety (15%) and landscaping (12.5%). [code]
 - A third, small police station (2x3, 1,220) raised safety from 75 to 83 and land value from 37 to 39 at ten low income lots on the plain 18 m streets, and land value of the whole city from 47.8 to 49.5 in two months. The other two stations had been above 300 residents per worker. Two skilled factories opened at the same time, so not all of it is the police. [test]
