@@ -59,6 +59,10 @@ The exit code is 0 when every command was done. It is 1 when something was refus
 
 Both end with what a building with 10 jobs costs per month for each kind of service, and the users and places per kind. Capacity comes from the game; the costs are estimates, from rules read in Early Access v1.2. A neighbourhood is a square of about 200 m.
 
+## Before a street loses its trees
+
+`python street.py X Z` takes a point on a road and lists the lots along it whose land value could fall too low when the street loses its trees, for example when you swap it for a wider one. It changes nothing. You can give several points in one call. It assumes a loss of 15 points, an estimate from one city.
+
 ## Another folder
 
 Set the environment variable `CLAUDE_BRIDGE_DIR` to make the client use another exchange folder. The mod itself always uses its own.

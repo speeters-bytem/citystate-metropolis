@@ -334,7 +334,7 @@ Returns `was` and `rate`.
 
 ### move_fund
 
-Moves money between the balance and the sovereign fund, the city's savings account. `amount` is a whole number: above 0 deposits, below 0 withdraws. The command is refused when the balance or the fund holds less than that. Deposits have not been tested in the game yet.
+Moves money between the balance and the sovereign fund, the city's savings account. `amount` is a whole number: above 0 deposits, below 0 withdraws. The command is refused when the balance or the fund holds less than that.
 
 ```json
 [{"type": "move_fund", "amount": -5000}]

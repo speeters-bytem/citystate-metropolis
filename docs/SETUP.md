@@ -8,6 +8,8 @@
 - A .NET SDK. The project targets `netstandard2.1` and was built with SDK 10.
 - Python 3 for the client, tested with 3.14. No packages to install.
 
+[AGENTS.md](../AGENTS.md#1-install) has commands that install both and find the game folder.
+
 The build uses the game's own assemblies from your installation. They are not in this repository.
 
 ## Install

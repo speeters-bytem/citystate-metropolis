@@ -1,5 +1,12 @@
 # Changelog
 
+## Documentation (2026-12-22)
+
+- [AGENTS.md](AGENTS.md): a guide for any AI assistant, from a PC with only the game to building in a city. The README has a text to paste.
+- `street.py` lists the lots along a road that would leave if the street lost its trees.
+- Best practices: buses and growth, widening streets, right turns, and businesses by class.
+- Deposits with `move_fund` have now worked in the game.
+
 ## 0.8 (2026-12-22)
 
 - Captions: `say` shows a text at the bottom of the screen, such as what is being built and why. `look_at` takes the same `text`. The new option "Show what is being built and why" turns captions off.
@@ -29,7 +36,7 @@
 ## 0.5 (2026-12-22)
 
 - Game speed: `set_speed` pauses the game or sets its speed.
-- Money: `move_fund` moves money in and out of the sovereign fund, and `repay_loan` repays the loan. **Deposits and `repay_loan` are not tested in the game yet.**
+- Money: `move_fund` moves money in and out of the sovereign fund, and `repay_loan` repays the loan. **`repay_loan` is not tested in the game yet.**
 - The mod pauses the game at the start of a month when the city loses money and the cash lasts less than three months. The option "Pause when the money runs out" turns this off. **Not tested in the game yet.**
 - `state.json`: `speed`, `alarm`, `budget.fund` and `budget.roadsUpkeep`.
 - `check.py` lists service buildings that are too full or short of staff, and neighbourhoods with low scores.

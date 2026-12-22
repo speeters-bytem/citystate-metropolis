@@ -20,6 +20,22 @@ This is an unofficial, player-made mod. Version 0.8 was built and used with game
 
 It cannot change policies, or lay any transit other than buses.
 
+## Let an AI assistant do it
+
+You need an AI assistant that runs on the PC with the game and can use the command line there, such as Claude Code. An assistant in a browser or in the cloud can read this repository, but cannot reach your game.
+
+Paste this to your assistant:
+
+```text
+I play Citystate Metropolis on this PC and want you to help me build my city through the Claude Bridge mod.
+Get https://github.com/speeters-bytem/citystate-metropolis and follow its AGENTS.md from the start:
+install the mod, test the connection, and show me a short summary of my city.
+Ask me before you install software, close the game, take a loan or demolish anything.
+Do not build anything until I have told you what I want.
+```
+
+The assistant installs the mod with the game closed. You save and close the game, start it again, and load your city. [AGENTS.md](AGENTS.md) is the full guide it follows.
+
 ## Quick start
 
 You need the game on Windows, the [.NET SDK](https://dotnet.microsoft.com/download) to build the mod, and Python 3 for the client. The client uses only the standard library.
@@ -30,7 +46,7 @@ You need the game on Windows, the [.NET SDK](https://dotnet.microsoft.com/downlo
    dotnet build -c Release -p:Deploy=true -p:GameDir="C:\Program Files (x86)\Steam\steamapps\common\Citystate Metropolis"
    ```
 
-   Change `GameDir` to where your game is installed.
+   Change `GameDir` to where your game is installed. In Steam, right-click the game > Manage > Browse local files shows the folder.
 2. Start the game and load a city.
 3. Check the connection:
 
@@ -58,8 +74,9 @@ Without `"quote": true`, the same command builds the lot and charges the city. T
 
 | Guide | Contents |
 |---|---|
+| [Guide for AI assistants](AGENTS.md) | Installing, testing the connection, reading the city and building, step by step for any AI |
 | [Setup](docs/SETUP.md) | Requirements, installing, options, updating, removing, troubleshooting |
-| [Client](docs/CLIENT.md) | Every `bridge.py` command, plan files, exit codes, and `check.py` for finding problems in the city |
+| [Client](docs/CLIENT.md) | Every `bridge.py` command, plan files, exit codes, and `check.py` and `street.py` for finding problems |
 | [Commands](docs/COMMANDS.md) | Every building command with its fields, an example and what it returns |
 | [Exported data](docs/DATA.md) | Every field of `state.json`, `lots.json` and `results.json` |
 | [How it works](docs/HOW-IT-WORKS.md) | The file protocol, the source files, limits, writing your own client |
