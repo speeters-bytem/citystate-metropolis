@@ -40,6 +40,8 @@ In the game: Mods > Installed > Options.
 | Accept commands | on | Off: the mod still exports the city, but leaves `commands.json` alone |
 | Charge the city budget | on | Off: roads, lots, bus lines and demolition are free. A lot must still be affordable when it is zoned, because the game charges it first and the mod then gives the money back |
 | Pause when the money runs out | on | At the start of a month, pauses the game when the city loses money and the cash lasts less than three months. The reason is in `alarm` in `state.json`. It works even when "Accept commands" is off |
+| Show coordinates and direction | on | Shows the coordinates under the mouse, and the direction the camera faces, at the top of the screen |
+| Move the camera to the work | on | Off: `look_at` commands leave the camera alone |
 
 ## Update
 

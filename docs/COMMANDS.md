@@ -10,7 +10,7 @@ The coordinates in the examples come from one city. Use your own.
 
 **Fields.** `type` is required. `id` is optional: any text, repeated in the result.
 
-**Points.** A point is `[x, z]` in metres on the ground, or `[x, y, z]` with the height. North is towards higher z. Every city has other coordinates: `state.json` has the edges of the map under `terrains`, and the point under the mouse under `cursor`.
+**Points.** A point is `[x, z]` in metres on the ground, or `[x, y, z]` with the height. North is towards higher z. East is towards higher x. Every city has other coordinates: the line at the top of the screen shows those under the mouse, and `state.json` has the edges of the map under `terrains`.
 
 **Address things by position.** Roads, junctions and lots can get another index when something is built or removed.
 
@@ -36,6 +36,7 @@ A `quote` for a road or an expansion is refused when it costs more than the bala
 | [`set_road_curve`](#set_road_curve) | [`add_props`](#add_props) | [`add_bus_line`](#add_bus_line) | [`set_speed`](#set_speed) |
 | | [`remove_props`](#remove_props) | [`remove_bus_line`](#remove_bus_line) | [`move_fund`](#move_fund) |
 | | [`expand_service`](#expand_service), [`set_funding`](#set_funding) | [`rethink_trips`](#rethink_trips) | [`repay_loan`](#repay_loan) |
+| | | | [`look_at`](#look_at) |
 
 ## Roads
 
@@ -58,7 +59,7 @@ A `quote` for a road or an expansion is refused when it costs more than the bala
 
 An end given as `[x, z]` takes the height of the junction or road it lands on, so it connects there. Landing in the middle of a road splits that road.
 
-Returns `mid`, `length`, `bridge`, `tunnel` and `cost`. With `quote` it returns only `length` and `quote`. That price is for a road on the ground: it does not include a bridge, and does not check whether the road can be built there.
+Returns `mid`, `length`, `bridge`, `tunnel` and `cost`. With `quote` it returns only `length` and `quote`. That price is for a road on the ground: it does not include a bridge, and does not check whether the road can be built there. It can be a bit high, because junctions take up part of the length: a road of 180 m was quoted at 1,008 and cost 907.
 
 ### remove_road
 
@@ -348,6 +349,16 @@ Repays `amount` of the loan, a whole number above 0. It is refused when there is
 ```json
 [{"type": "repay_loan", "amount": 1000}]
 ```
+
+### look_at
+
+Moves the camera to `at`. `distance` is how far away it stays, 60 to 2000, default 300. Put it before the commands that build there to watch them.
+
+```json
+[{"type": "look_at", "at": [1040, -850], "distance": 400}]
+```
+
+Returns `moved`. It is `false` when the option "Move the camera to the work" is off; the command then does nothing, and is not refused.
 
 ### probe
 

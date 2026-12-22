@@ -20,7 +20,7 @@ namespace ClaudeBridge
     public class BridgeMod : SGCodeMod
     {
         [Serializable]
-        public class Settings { public bool acceptCommands = true; public bool chargeBudget = true; public bool pauseWhenBroke = true; }
+        public class Settings { public bool acceptCommands = true; public bool chargeBudget = true; public bool pauseWhenBroke = true; public bool showPosition = true; public bool followWork = true; }
 
         public Settings settings;
         BridgeRunner runner;
@@ -43,6 +43,7 @@ namespace ClaudeBridge
         public override void OnSceneReady()
         {
             runner = new GameObject("Claude Bridge").AddComponent<BridgeRunner>();
+            runner.gameObject.AddComponent<PositionLine>().settings = settings;
             runner.Init(this, Path.Combine(SettingsFolder, "bridge"));
         }
 
@@ -64,6 +65,8 @@ namespace ClaudeBridge
             ui.AddToggle("Accept commands", settings.acceptCommands, on => { settings.acceptCommands = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Charge the city budget", settings.chargeBudget, on => { settings.chargeBudget = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Pause when the money runs out", settings.pauseWhenBroke, on => { settings.pauseWhenBroke = on; SGModSettings.Save(this, settings); });
+            ui.AddToggle("Show coordinates and direction", settings.showPosition, on => { settings.showPosition = on; SGModSettings.Save(this, settings); });
+            ui.AddToggle("Move the camera to the work", settings.followWork, on => { settings.followWork = on; SGModSettings.Save(this, settings); });
         }
     }
 
@@ -270,6 +273,7 @@ namespace ClaudeBridge
                 case "set_signals": Junctions.SetSignals(command, Anchor(command["at"], "at"), data, out error); break;
                 case "set_lanes": Junctions.SetLanes(command, Anchor(command["at"], "at"), data, out error); break;
                 case "inspect_junction": Junctions.Inspect(Anchor(command["at"], "at"), data, out error); break;
+                case "look_at": LookAt(command, data, out error); break;
                 case "probe": Probe(command, data, out error); break;
                 case "export": error = null; break; // Every batch ends with an export
                 default: error = "Unknown command type: " + (string)command["type"]; break;
@@ -390,6 +394,16 @@ namespace ClaudeBridge
             data["cost"] = Math.Round(cost, 2);
             if (mod.settings.chargeBudget) spent += cost;
             else Budget._.Charge(-cost);
+        }
+
+        // Switched off in the options, it does nothing and says so: a batch must not fail on it
+        void LookAt(JObject command, Dictionary<string, object> data, out string error)
+        {
+            Vector3 at = Point(command["at"], "at", null);
+            float distance = Mathf.Clamp((float?)command["distance"] ?? 300, 60, 2000);
+            error = null;
+            data["moved"] = mod.settings.followWork;
+            if (mod.settings.followWork) Metropolis_Camera._.MoveCameraTo(at, false, distance);
         }
 
         void RemoveLot(JObject command, Dictionary<string, object> data, out string error)

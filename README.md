@@ -2,7 +2,7 @@
 
 A code mod for Citystate Metropolis that lets an outside program, such as Claude, read a running city and build in it. The mod and the program exchange JSON files in a folder on your own PC. The mod opens no network connection.
 
-This is an unofficial, player-made mod. Version 0.6 was built and used with game version Early Access v1.2.
+This is an unofficial, player-made mod. Version 0.7 was built and used with game version Early Access v1.2.
 
 ## What it can do
 
@@ -15,7 +15,7 @@ This is an unofficial, player-made mod. Version 0.6 was built and used with game
 | Buses | users, buses and cost per line | add and remove lines, ask people to rethink their trip |
 | Parks | the props you can place, monthly upkeep | place and remove trees, benches and other props |
 | Money | balance, cash flow, debt, demand and tax per group | tax rates, the sovereign fund, repaying the loan |
-| Game | speed, date | pause and set the speed |
+| Game | speed, date | pause and set the speed, move the camera |
 | Map | terrain heights | |
 
 It cannot change policies, or lay any transit other than buses.
@@ -38,7 +38,7 @@ You need the game on Windows, the [.NET SDK](https://dotnet.microsoft.com/downlo
    python bridge.py summary
    ```
 
-4. Save a plan as `plan.json`. This one only asks for the price of a home lot, so it builds nothing. Replace the point with one beside a road in your city; `python bridge.py roads` lists the roads.
+4. Save a plan as `plan.json`. This one only asks for the price of a home lot, so it builds nothing. Replace the point with one beside a road in your city: the line at the top of the screen shows the coordinates under the mouse.
 
    ```json
    [

@@ -1,10 +1,18 @@
 # Changelog
 
+## 0.7 (2026-12-22)
+
+- A line at the top of the screen shows the coordinates under the mouse and the direction the camera faces.
+- `look_at` moves the camera to a place, so you can watch the work.
+- Two new options turn these off: "Show coordinates and direction" and "Move the camera to the work".
+- `send` crashed when it showed the quote of a road. The published 0.6 already had this fix.
+- Best practices: how to widen a jammed street without demolishing anything, and results of expanding a service.
+
 ## 0.6 (2026-12-22)
 
 - Services: `expand_service` adds floors to a service building, and `set_funding` sets its funding slider. **`set_funding` is not tested in the game yet.**
 - `zone` reports the `jobs` and the `monthly` cost of a service, also with `quote`. **Not tested in the game yet.**
-- `add_road` takes `quote`. **Not tested in the game yet.**
+- `add_road` takes `quote`.
 - `lots.json`: `capacity`, `monthlyCost` and `funding` per service building. `state.json`: `budget.wageIndex`.
 - `check.py` uses the capacity from the game, and counts the fixed monthly cost of each building.
 - Best practices: a few large service buildings cost less than many small ones, and expanding comes before building new.

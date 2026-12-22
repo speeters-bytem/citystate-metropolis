@@ -92,7 +92,9 @@ In practice, before growing further, check all of these and work on the weakest 
 - Travel scores are full up to 200 seconds and zero at 2000 seconds, for commuting and for deliveries. Keep homes and jobs a few minutes apart, not across the map. [code]
 - Shops count for residents within 600 m; the full score needs 2,500 shop workers in that circle. [code]
 - **Few large service buildings, not many small ones.** A service costs (jobs x cost per job + a fixed amount per building) x wage index each month. Per job and per building: elementary 10 + 100, high school 18 + 400, university 40 + 2,000, hospital 60 + 1,000, police 40 + 600, gas 100 + 500, pump 100 + 100, landfill 15 + 25. The wage index is productivity / 60, at least 1 (1.21 in month 337). A university with 5 jobs costs 2,639 a month, one with 9 jobs 2,845. [code, confirmed by the building's own window]
-- **Expand before building new.** The Expand button (`expand_service`, 0.6) adds floors for the same price per place, without a second fixed cost: 36 more university places for about 430 a month instead of 2,845. It needs no land, only staff, and can be repeated up to the maximum height. [code; tested once: a university went from 40 to 76 places]
+- **Expand before building new.** The Expand button (`expand_service`, 0.6) adds floors for the same price per place, without a second fixed cost: 36 more university places for about 430 a month instead of 2,845. It needs no land, only staff, and can be repeated up to the maximum height. Tested: 40 to 76 places for 18,000, and still 118 students within a month, so quality draws users. [data]
+- **Widen a jammed street by swapping it.** A home street (18 m, style 5, one lane each way) and style 1 (18 m, two lanes each way) are equally wide: `remove_road` and `add_road` on the same points in one batch, then `set_signals` on both ends, because the lanes there are new. Lots along it reconnect by themselves; nothing is demolished. It pays back 3 per m, and the street loses its trees. After five sections the traffic score went from 58 to 78 in three months, part of which is traffic settling after a load. [data]
+- **A swap removes the bus stops on that road** and leaves the line with a detour. Swap all roads of a line first, then place the line again and remove the old one. [data]
 - **Ask for the monthly cost before building a service** (`quote` reports `monthly` from 0.6 on). Hospitals, police, a high school and four universities, bought one by one without that, turned +6,200 a month into -2,500 twice. Removing a service refunds its full price. [data]
 - The funding slider of a service scales its cost and its quality by the same percentage. [code]
 - **Look at every service building and neighbourhood, not only at the city scores.** Run `python check.py` after every building step. In month 311 the city scores looked fine (education 54, health 68), while the only university had 108 students for 36 places and nine service buildings were 120% to 300% full. The player saw it before Claude did. [data]
@@ -157,6 +159,7 @@ In practice, before growing further, check all of these and work on the weakest 
 - Debt costs 0.5% interest per month and raises inflation. The game also repays 1% of it a month by itself. A new city starts with a loan of 10,000: repay it in the budget window once there is money to spare. [code]
 - All taxes start at 18%. Business investment falls slowly and evenly with tax (0.95 at 10%, 0.90 at 18%, 0.89 at 20%). [code]
 - Lower home taxes towards 10% in small steps once the monthly balance is positive, to help households move up. Cut spending first. [guide, quoting the developer]
+- `set_tax` changes the tax of one estate type at once. [data]
 
 ## Guide tips the code does not support
 

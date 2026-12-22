@@ -43,6 +43,7 @@ Any language that can read and write JSON files will do. `send` in [bridge.py](.
 | `Junctions.cs` | Lights, signs and lanes |
 | `Services.cs` | Expanding and funding service buildings, and their monthly cost |
 | `Money.cs` | Game speed, the sovereign fund, the loan, and the pause before the money runs out |
+| `PositionLine.cs` | The line with coordinates and direction at the top of the screen |
 | `bridge.py` | The client |
 | `check.py` | Finds overloaded services and weak neighbourhoods in the exported files |
 | `mod.json` | The mod's name, version and id. The id also names the exchange folder, so do not change it |
