@@ -13,7 +13,7 @@ using UnityEngine;
 namespace ClaudeBridge
 {
     // Runs over several frames. BridgeRunner advances it once per frame and disposes it, which always runs the clean-up.
-    class ZoningJob
+    class ZoningJob : Job
     {
         public static bool active;      // The bridge holds the cursor
         public static bool patched;     // The Harmony patches below are in place
@@ -31,8 +31,6 @@ namespace ClaudeBridge
         static readonly FieldInfo lotUnitPreview = AccessTools.Field(typeof(LotTool), "lotUnitPreview");
         static readonly FieldInfo activeAnchors = AccessTools.Field(typeof(LotManager), "activeAnchors");
 
-        public string error;
-        public double charged;          // What the game took from the budget
         readonly JObject command;
         readonly Dictionary<string, object> data;
         readonly Vector3 at;
@@ -61,7 +59,7 @@ namespace ClaudeBridge
             return names == "" ? null : names;
         }
 
-        public IEnumerator Run()
+        public override IEnumerator Run()
         {
             string missing = Missing();
             if (missing != null) { error = "This game version changed the zoning tool (" + missing + "). The mod needs an update."; yield break; }

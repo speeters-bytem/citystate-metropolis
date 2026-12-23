@@ -23,6 +23,8 @@ namespace ClaudeBridge
         static readonly MethodInfo snap = AccessTools.Method(typeof(TransitTool), "SnapToExistingStop");
         static readonly MethodInfo sidewalk = AccessTools.Method(typeof(TransitTool), "SidewalkOffset");
 
+        static readonly MethodInfo lineStops = AccessTools.Method(typeof(TransitTool), "GetLineStops");
+
         // stops: points beside the road, on the side where the bus halts, in driving order. The line closes into a loop.
         // Returns the price; nothing is built when error is set or quote is asked
         public static double AddLine(JObject command, List<Vector3> points, double balance, bool mayBorrow, Dictionary<string, object> data, out string error)
@@ -96,15 +98,136 @@ namespace ClaudeBridge
             int line = (int?)command["line"] ?? -1;
             if (!TrafficManager._.transitBusLines.Contains(line)) { error = "No bus line " + line + ". See transit in state.json."; return; }
             tool.DeleteLine(line);
+            memory.RemoveAll(known => known.line == line);
+        }
+
+        // ---------------------------------------------------------------- Stops of a road that is removed and laid again
+
+        const double PricePerStop = 200;    // What the game asks for a stop added to a line
+        const float SamePlace = 8;          // Metres between the old road and the new one
+
+        class Stop { public Vector3 onRoad, beside, direction; }
+        class Line { public int line; public List<Stop> stops; }
+
+        static readonly List<Line> memory = new List<Line>(); // Lines as they were before one of their roads went; until the city is closed
+
+        public static bool Waiting => memory.Count > 0;
+        public static void Forget() => memory.Clear();
+        public static int StopsOn(SplineComputer road) => road == null || road.transitStops == null ? 0 : road.transitStops.Count;
+        public static bool CanWait(RoadMesh type) => sidewalk == null || (float)sidewalk.Invoke(null, new object[] { type }) < NoSidewalk;
+        public static int[] LinesThrough(int road) => TrafficManager._.transitBusLines.Where(line => TrafficManager.allPaths[line] != null && TrafficManager.allPaths[line].Any(step => step.x == road)).ToArray();
+
+        public static void Remember(SplineComputer road)
+        {
+            if (lineStops == null || TransitTool._ == null) return;
+            foreach (int line in road.transitStops.Select(stop => stop.allPathIndex).Distinct())
+            {
+                if (memory.Any(known => known.line == line)) continue; // Known from before the first of its roads went
+                memory.Add(new Line { line = line, stops = StopsOf(line).Select(Describe).ToList() });
+            }
+        }
+
+        static List<TransitStopData> StopsOf(int line) => (List<TransitStopData>)lineStops.Invoke(TransitTool._, new object[] { line });
+
+        static Stop Describe(TransitStopData stop)
+        {
+            SplineComputer road = RoadManager._.GetRoad(stop.roadIndex);
+            Vector3 at = Utils.GetPositionAlongBezierCurve(road, stop.splinePercent), direction = Direction(road, stop.splinePercent);
+            Vector3 aside = 3 * new Vector3(-direction.z, 0, direction.x), left = at + aside, right = at - aside;
+            return new Stop { onRoad = at, direction = direction, beside = Utils.IsLeftOfSpline(road, stop.splinePercent, left) == stop.isRightSide ? left : right };
+        }
+
+        static Vector3 Direction(SplineComputer road, float percent)
+        {
+            Vector3 along = Utils.GetPositionAlongBezierCurve(road, Mathf.Min(1, percent + 0.02f)) - Utils.GetPositionAlongBezierCurve(road, Mathf.Max(0, percent - 0.02f));
+            along.y = 0;
+            return along.normalized;
+        }
+
+        // After a road was laid: gives each remembered line the stops back that have a road again. A line the game deleted is made anew.
+        // Returns the price, as the game asks it for the same work by hand
+        public static double Restore(double balance, bool mayBorrow, Dictionary<string, object> data)
+        {
+            TransitTool tool = Tool(out string error);
+            if (error != null) { data["busStopsWaiting"] = error; return 0; }
+            double total = 0;
+            int restored = 0;
+            List<int> lines = new List<int>();
+            foreach (Line known in memory.ToList())
+            {
+                bool alive = TrafficManager._.transitBusLines.Contains(known.line);
+                List<TransitStopData> now = alive ? StopsOf(known.line) : new List<TransitStopData>(), wanted = new List<TransitStopData>();
+                foreach (Stop stop in known.stops)
+                {
+                    if (!Place(tool, stop, out TransitStopData placed)) continue;
+                    wanted.Add(placed);
+                    if ((bool)stopTaken.Invoke(null, new object[] { wanted, wanted.Count - 1, false })) wanted.RemoveAt(wanted.Count - 1);
+                }
+                // Changed by the player or another command since: leave it alone
+                if (now.Any(stop => !wanted.Any(other => Same(stop, other)))) { memory.Remove(known); continue; }
+                if (wanted.Count < 2 || wanted.Count <= now.Count) continue;
+                Vector2Int[] path = buildPath.Invoke(tool, new object[] { wanted, true }) as Vector2Int[];
+                if (path == null) continue; // More of its roads are still missing
+                double cost = alive ? PricePerStop * (wanted.Count - now.Count) : (double)price.Invoke(tool, new object[] { wanted, TrafficManager._.ComputePathLength(path) });
+                if (total + cost > balance && !mayBorrow) { data["busStopsWaiting"] = "Bringing the bus stops back costs " + Math.Round(cost) + ", more than the city has."; continue; }
+                if (!alive)
+                {
+                    known.line = TrafficManager._.RecordNewPath(path);
+                    TrafficManager._.transitBusLines.Add(known.line);
+                }
+                record.Invoke(tool, new object[] { known.line, wanted, path });
+                total += cost;
+                restored += wanted.Count - now.Count;
+                lines.Add(known.line);
+                if (wanted.Count == known.stops.Count) memory.Remove(known);
+            }
+            if (restored > 0) { data["busStopsRestored"] = restored; data["busLines"] = lines.ToArray(); }
+            return total;
+        }
+
+        static bool Same(TransitStopData a, TransitStopData b) =>
+            a.roadIndex == b.roadIndex && a.isRightSide == b.isRightSide && Mathf.Abs(a.splinePercent - b.splinePercent) * RoadManager.allRoads[a.roadIndex].roadData.splineLength < SameStopMeters;
+
+        // On a road in the same place and direction, on the same side. It may run the other way: the side follows from the point beside it
+        static bool Place(TransitTool tool, Stop stop, out TransitStopData placed)
+        {
+            placed = default;
+            SplineComputer nearest = null;
+            float best = SamePlace, along = 0;
+            for (int i = 0; i < SGModEdit.RoadSlots; i++)
+            {
+                SplineComputer road = RoadManager._.GetRoad(i);
+                if (road == null || road.roadData == null || !road.GetComponent<MeshRenderer>().bounds.Intersects(new Bounds(stop.onRoad, Vector3.one * (2 * SamePlace)))) continue;
+                float percent = (float)road.GetSplinePercentAtPosition(stop.onRoad);
+                float distance = Vector3.Distance(Utils.GetPositionAlongBezierCurve(road, percent), stop.onRoad);
+                if (distance >= best || Mathf.Abs(Vector3.Dot(Direction(road, percent), stop.direction)) < 0.8f) continue;
+                best = distance;
+                nearest = road;
+                along = percent;
+            }
+            if (nearest == null || !CanWait(nearest.roadData.RoadMesh())) return false;
+            // Beside the new road, which may lie a little further to one side
+            Vector3 onRoad = Utils.GetPositionAlongBezierCurve(nearest, along), beside = onRoad + (stop.beside - stop.onRoad);
+            bool side = Utils.IsLeftOfSpline(nearest, along, beside);
+            object[] arguments = { null, nearest, along, side };
+            if ((bool)snap.Invoke(tool, arguments)) placed = (TransitStopData)arguments[0];
+            else placed = new TransitStopData { roadIndex = nearest.allRoadsIndex, transitType = Bus, splinePercent = along, isRightSide = side };
+            return true;
         }
 
         public static object Export()
         {
             TrafficManager traffic = TrafficManager._;
             if (traffic == null || traffic.transitBusLines == null) return null;
+            // Every bus of an open depot drives when the lines ask for it: too few buses means too few places in open depots
+            LotUnit[] depots = LotManager.lots.Where(lot => lot != null && lot.estate == EstateType.TRA).ToArray();
+            int places = depots.Sum(lot => lot.data.jobs), ready = depots.Sum(lot => lot.data.households.Count(bus => bus.allAgentsIndex >= 0));
+            int needed = traffic.transitBusLineData.Sum(entry => entry.optimalVehicles), running = traffic.transitBusLineData.Sum(entry => entry.assignedVehicles);
             return new
             {
-                depots = LotManager.busDepots.Count,
+                depots = LotManager.busDepots.Count, busPlaces = places, busesReady = ready, busesNeeded = needed, busesRunning = running,
+                busesMissing = Math.Max(0, needed - running),
+                whyMissing = needed <= running ? null : ready < places ? (places - ready) + " bus places are in depots that are closed, being built or without power, and the lines need " + needed + " buses." : "The depots have " + places + " bus places and the lines need " + needed + ".",
                 lines = traffic.transitBusLines.Select(line =>
                 {
                     TransitLineData found = traffic.transitBusLineData.FirstOrDefault(entry => entry.allPathIndex == line);
@@ -124,7 +247,7 @@ namespace ClaudeBridge
             TransitTool tool = TransitTool._;
             error = null;
             if (tool == null) error = "The game's line tool isn't there yet.";
-            else if (new object[] { buildPath, price, record, stopTaken, snap, sidewalk }.Contains(null)) error = "This game version has another line tool: bus lines need an update of the mod.";
+            else if (new object[] { buildPath, price, record, stopTaken, snap, sidewalk, lineStops }.Contains(null)) error = "This game version has another line tool: bus lines need an update of the mod.";
             else if (tool.enabled) error = "The player has the line tool open.";
             return tool;
         }

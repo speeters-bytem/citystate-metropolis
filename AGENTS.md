@@ -13,9 +13,9 @@ This guide is for any AI assistant that helps a player with Citystate Metropolis
 ## Rules
 
 1. **Ask the player first** before you close or restart the game, install software, take a loan (`allowLoan`), demolish something, or load another city. Unsaved progress is lost when the game closes, and nothing you build or demolish can be undone.
-2. **Ask the player to save the city** before your first change, and before large ones. You cannot save it yourself.
+2. **Ask the player to save the city** before your first change, and before large ones. From version 0.11 you can make a new save yourself with `python bridge.py save NAME`; it never writes over another. A save takes tens of megabytes, so do not make one for every step.
 3. **Ask what the player wants** for the city. Do not take goals from this repository.
-4. **Check the price first** with `"quote": true`, and keep enough cash for a few months of costs.
+4. **Check the price first** with `"quote": true`, or with `python bridge.py price plan.json` for a whole plan, and keep enough cash for a few months of costs.
 5. **Only use `bridge.py` to send commands.** Do not write in the exchange folder yourself. Let one program send at a time.
 6. **Never guess coordinates.** Every city has its own. Those in the examples and in the best practices belong to another city.
 
@@ -112,6 +112,8 @@ Select-String -Path "$env:USERPROFILE\AppData\LocalLow\Andy Sztark\Citystate Met
 |---|---|
 | `python bridge.py summary` | Money, demand per type, scores, unemployment, buses |
 | `python bridge.py roads` | Every road with its position and traffic, most jammed first |
+| `python bridge.py traffic` | The busiest roads: load, queues and what is at their end |
+| `python bridge.py history` | Which road jammed first |
 | `python bridge.py water` | A map of water, roads, buildings and dry land, for planning new districts |
 | `python bridge.py milestones` | The goals for the city's stars |
 | `python check.py` | Problems: full services, weak neighbourhoods, abandoned buildings |
@@ -142,6 +144,8 @@ Good to know:
 - `send` waits until the game is done, and ends with exit code 1 when anything was refused. It does not print everything: the full answers are in `results.json`, in the folder that `path` shows.
 - Indexes of roads and lots change when something is built. Use positions, and read the files again after each batch.
 - Build roads in one batch and zone along them in the next.
+- "Nothing was sent. No new homes now" comes from [the check before new homes](docs/CLIENT.md#the-check-before-new-homes). Solve the reasons it gives, or discuss them with the player. Do not work around it.
+- To widen a road, ask for a `quote` of `change_road` first. A wider road takes down the buildings that stand in the way.
 - Homes and businesses appear only when time passes and there is demand. When the game is paused, `set_speed` starts it. Ask the player whether you may change the speed.
 - The game can be in use by the player at the same moment. "A tool is open in the game" means that you have to wait for them.
 - `look_at` and `say` move the camera to the work and show a caption, so the player can follow what you do and why.

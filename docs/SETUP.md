@@ -45,6 +45,7 @@ In the game: Mods > Installed > Options.
 | Charge the city budget | on | Off: roads, lots, bus lines and demolition are free. A lot must still be affordable when it is zoned, because the game charges it first and the mod then gives the money back |
 | Pause when the money runs out | on | At the start of a month, pauses the game when the city loses money and the cash lasts less than three months. The reason is in `alarm` in `state.json`. It works even when "Accept commands" is off |
 | Warn before power, water or waste runs out | on | At the start of a month, shows a message when one of them is over its limit or soon will be. The warnings in the files stay |
+| Warn before a road jams | on | Shows a message when a road is jammed or close to it. The warnings in the files stay |
 | Show coordinates and direction | on | Shows the coordinates under the mouse, and the direction the camera faces, at the top of the screen |
 | Move the camera to the work | on | Off: `look_at` commands leave the camera alone |
 | Show what is being built and why | on | Shows the captions of `say` and `look_at` at the bottom of the screen |
@@ -73,6 +74,8 @@ The exchange folder and the options are in `ModSettings\353d434897df4684885a6370
 | "These commands were planned for another loaded city" | The city was loaded again between reading and sending. Read `state.json` again |
 | "A tool is open in the game" | Close the building tool, and approve or cancel lots that wait for approval. The mod waits a minute before it gives up |
 | "This game version changed the zoning tool" | The mod needs an update for this version of the game |
+| "Nothing was sent. No new homes now" | The client found that the city is not ready. See [the check before new homes](CLIENT.md#the-check-before-new-homes) |
+| "This needs version 0.11 of the mod" | The installed mod is older than the scripts. Update the mod and restart the game |
 | `flowMin` and `flowMean` are `null` | No traffic is running yet |
 | The game pauses by itself at the start of a month | The city is running out of money. Read `alarm` in `state.json`, or turn off "Pause when the money runs out" |
 | The game no longer starts | Start it with the Steam launch option `--no-code-mods`, turn the mod off, then clear the option |

@@ -18,9 +18,9 @@ The coordinates in the examples come from one city. Use your own.
 
 | Field | Works on | Effect |
 |---|---|---|
-| `allowLoan` | `add_road`, `zone`, `zone_row`, `add_bus_line`, `add_props`, `expand_service` | `true` allows a price above the balance; the game then borrows. Without it the command is refused |
-| `quote` | `add_road`, `zone`, `zone_row`, `add_bus_line`, `expand_service` | `true` reports the price and builds nothing. For `set_tax` it reports the effect and changes nothing |
-| `maxCost` | `zone`, `zone_row`, `expand_service` | Refuses a higher price |
+| `allowLoan` | `add_road`, `change_road`, `remove_road`, `remove_lot`, `zone`, `zone_row`, `add_bus_line`, `add_props`, `expand_service` | `true` allows a price above the balance; the game then borrows. Without it the command is refused |
+| `quote` | `add_road`, `change_road`, `remove_road`, `remove_lot`, `zone`, `zone_row`, `add_bus_line`, `expand_service` | `true` reports the price and changes nothing. **Before version 0.11 the mod ignores this for `remove_road` and `remove_lot`, and demolishes**; `bridge.py` checks the version for you. For `set_tax` it reports the effect and changes nothing |
+| `maxCost` | `change_road`, `remove_road`, `remove_lot`, `zone`, `zone_row`, `expand_service` | Refuses a higher price |
 
 The price of a road is estimated from its length for the loan check, and charged exactly after it is built.
 
@@ -31,12 +31,13 @@ A `quote` for a road or an expansion is refused when it costs more than the bala
 | Roads | Lots, parks and services | Traffic and buses | Other |
 |---|---|---|---|
 | [`add_road`](#add_road) | [`zone`](#zone) | [`set_signals`](#set_signals) | [`set_tax`](#set_tax) |
-| [`remove_road`](#remove_road) | [`zone_row`](#zone_row) | [`inspect_junction`](#inspect_junction) | [`probe`](#probe) |
+| [`remove_road`](#remove_road), [`change_road`](#change_road) | [`zone_row`](#zone_row) | [`inspect_junction`](#inspect_junction) | [`probe`](#probe) |
 | [`move_junction`](#move_junction) | [`remove_lot`](#remove_lot) | [`set_lanes`](#set_lanes) | [`export`](#export) |
 | [`set_road_curve`](#set_road_curve) | [`add_props`](#add_props) | [`add_bus_line`](#add_bus_line) | [`set_speed`](#set_speed) |
 | | [`remove_props`](#remove_props) | [`remove_bus_line`](#remove_bus_line) | [`move_fund`](#move_fund) |
 | | [`expand_service`](#expand_service), [`set_funding`](#set_funding) | [`rethink_trips`](#rethink_trips) | [`repay_loan`](#repay_loan) |
 | | | | [`look_at`](#look_at), [`say`](#say) |
+| | | | [`save_city`](#save_city) |
 
 ## Roads
 
@@ -61,13 +62,47 @@ An end given as `[x, z]` takes the height of the junction or road it lands on, s
 
 Returns `mid`, `length`, `bridge`, `tunnel` and `cost`. With `quote` it returns only `length`, `quote`, `bridge` and `overWater`, the metres over water. A road that is high above the ground or crosses water becomes a bridge, which costs three times as much; the quote includes that, but has not been compared with a built bridge yet. It does not check whether the road can be built there. It can be a bit high, because junctions take up part of the length: a road of 180 m was quoted at 1,008 and cost 907.
 
+When a road with bus stops was removed earlier and this one lies in the same place, within 8 m, the mod puts the stops back. The result then has `busStopsRestored`, `busLines` and `busStopCost`, which is part of `cost`: 200 per stop, or the price of a new line when the game had deleted it. `busStopsWaiting` tells why stops could not come back. Not tested in the game yet.
+
 ### remove_road
 
-`at` is a point on the road, such as its `mid` in `state.json`. It must be within 1 m of the road. Lots along the road lose their access. Returns `cost`, the game's price for demolition.
+`at` is a point on the road, such as its `mid` in `state.json`. It must be within 1 m of the road. Lots along the road lose their access. Returns `cost`, the game's price for demolition, and `busStops` when buses stop on it. With `quote` it returns `quote` instead of `cost`. A price below zero means that the city gets money back.
+
+The mod remembers the bus lines that stop on the road until the city is closed, so that [`add_road`](#add_road) can bring the stops back. `"keepStops": false` turns that off.
 
 ```json
 [{"type": "remove_road", "at": [724.24, -1200]}]
 ```
+
+### change_road
+
+Gives a road another width or type while it stays where it is, as the game's own tool does. Junctions, access and bus stops stay.
+
+| Field | Required | Meaning |
+|---|---|---|
+| `at` | yes | A point on the road, such as its `mid` |
+| `width` | no | 6, 12, 18 or 24 metres. Default: the width it has |
+| `style` | no | A style of that width, default 0. See [road styles](DATA.md#road-styles) |
+| `demolish` | no | `true` takes down what stands in the way of a wider road. Without it the command is refused when buildings are in the way, or would lose their access |
+| `quote`, `maxCost`, `allowLoan` | no | See [money](#rules-for-every-command) |
+
+```json
+[{"type": "change_road", "at": [724.24, -1200], "width": 24, "style": 1, "quote": true}]
+```
+
+| Result | Meaning |
+|---|---|
+| `demolishes`, `residents`, `workers` | Buildings that have to go, and the people in them |
+| `demolitionCost` | The part of the price for taking them down |
+| `losesAccess` | `true` when buildings along the road would lose their access |
+| `busStops`, `busStopsKept` | Bus stops on the road before, and after the change |
+| `busLinesLost` | Bus lines that the game deleted |
+| `quote`, or `cost` and `length` | The price, demolition included |
+
+- A type of the same width takes down no buildings. A wider one usually does.
+- It is refused when another road or junction is in the way, or when buses stop on the road and the new type has no pavement.
+- According to the game's code, drivers keep their route when the new type has the same car lanes or more, such as 18 m style 1 to 24 m style 1. This has not been measured.
+- The quote works in the game. A real change has not been tested yet, so try it on one road first.
 
 ### move_junction
 
@@ -133,7 +168,7 @@ As `zone`, for several lots side by side around `at`. `max` limits the number; t
 
 ### remove_lot
 
-Removes the lot with its center within 5 m of `at`. Use `center` from `lots.json`. Returns `cost`, the game's price for demolition. Removing a service has refunded its full price so far.
+Removes the lot with its center within 5 m of `at`. Use `center` from `lots.json`. Returns `residents`, `workers` and `cost`, the game's price for demolition, or `quote` when you only ask for it. A price below zero means that the city gets money back. Removing a service has refunded its full price so far.
 
 ```json
 [{"type": "remove_lot", "at": [718, -1062]}]
@@ -337,7 +372,7 @@ Returns `was` and `rate`, or `quotedRate` with `quote`, and a forecast made with
 | `middleAndHigh` | Percent of residents whose home can be middle or high income, `[before, after]`. The city follows slowly |
 | `jobsWanted` | Change in the jobs that a business group wants. Only for shops, offices and industry |
 
-The forecast looks at one change at a time and leaves out people who move in or out. A result without these fields means that the forecast failed; the tax itself still works. The forecast has not been compared with a real tax change yet.
+The forecast looks at one change at a time and leaves out people who move in or out. A result without these fields means that the forecast failed; the tax itself still works. The forecast was compared with one real change: low-income tax from 18% to 16% in a city of 32,900 residents. It said 4,472 a month less, with 5,365 left; the months after showed 3,644 to 4,601. Size and direction fit, but other costs changed at the same time.
 
 ### set_speed
 
@@ -359,11 +394,21 @@ Returns `balance`, `fund` and `loan` as they are afterwards.
 
 ### repay_loan
 
-Repays `amount` of the loan, a whole number above 0. It is refused when there is no loan, or when the balance is too low. Returns the same as `move_fund`. Not tested in the game yet.
+Repays `amount` of the loan, a whole number above 0. It is refused when there is no loan, or when the balance is too low. Returns the same as `move_fund`.
 
 ```json
 [{"type": "repay_loan", "amount": 1000}]
 ```
+
+### save_city
+
+Makes a new save, next to the others. It never writes over one. `name` is optional: letters, digits and spaces, at most 40 characters. The next command in the batch waits until the save is ready.
+
+```json
+[{"type": "save_city", "name": "Before the new bridge"}]
+```
+
+Returns `name`, `folder`, `seconds` and `warnings`, the number of warnings from the game, with `warningDetails` when there are any. It is refused when the game cannot save at that moment or when the save fails. A save takes tens of megabytes: one of a large city took about 75.
 
 ### look_at
 

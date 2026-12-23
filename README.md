@@ -2,21 +2,22 @@
 
 A code mod for Citystate Metropolis that lets an outside program, such as Claude, read a running city and build in it. The mod and the program exchange JSON files in a folder on your own PC. The mod opens no network connection.
 
-This is an unofficial, player-made mod. Version 0.10 was built and used with game version Early Access v1.2.
+This is an unofficial, player-made mod. Version 0.11 was built and used with game version Early Access v1.2.
 
 ## What it can do
 
 | Area | Read | Change |
 |---|---|---|
-| Roads | position, length, style, traffic flow, parked cars | build, curve, move junctions, remove |
+| Roads | position, length, style, traffic flow, parked cars, load and queues per direction, history per month | build, curve, change the type, move junctions, remove |
 | Lots | use, residents, jobs, land value, air quality, parking and more | zone homes, shops, offices, industry and services; remove |
 | Services | capacity, users, monthly cost and funding per building | expand a building, set its funding |
 | Junctions | lights, signs, lanes | lights, signs, lane links |
-| Buses | users, buses and cost per line | add and remove lines, ask people to rethink their trip |
+| Buses | users, buses and cost per line, and why buses are missing | add and remove lines, ask people to rethink their trip |
 | Parks | the props you can place, monthly upkeep | place and remove trees, benches and other props |
 | Money | balance, cash flow, debt, demand and tax per group | tax rates (with a forecast first), the sovereign fund, repaying the loan |
 | Power, water, waste | load, growth and months left, with warnings | build plants (as services) |
-| Game | speed, date, goals for the city's stars | pause and set the speed, move the camera, show a caption |
+| People | how many drive, ride, are at home or at work, and when they leave | |
+| Game | speed, date, goals for the city's stars | make a new save, pause and set the speed, move the camera, show a caption |
 | Map | terrain heights, water | |
 
 It cannot change policies, or lay any transit other than buses.
@@ -79,7 +80,7 @@ Without `"quote": true`, the same command builds the lot and charges the city. T
 |---|---|
 | [Guide for AI assistants](AGENTS.md) | Installing, testing the connection, reading the city and building, step by step for any AI |
 | [Setup](docs/SETUP.md) | Requirements, installing, options, updating, removing, troubleshooting |
-| [Client](docs/CLIENT.md) | Every `bridge.py` command, plan files, exit codes, and `check.py` and `street.py` for finding problems |
+| [Client](docs/CLIENT.md) | Every `bridge.py` command, plan files, exit codes, and the scripts for finding problems and checking traffic |
 | [Commands](docs/COMMANDS.md) | Every building command with its fields, an example and what it returns |
 | [Exported data](docs/DATA.md) | Every field of `state.json`, `lots.json` and `results.json` |
 | [How it works](docs/HOW-IT-WORKS.md) | The file protocol, the source files, limits, writing your own client |
@@ -91,6 +92,8 @@ Without `"quote": true`, the same command builds the lot and charges the city. T
 - **Any program that runs under your Windows account can send commands**, because the bridge is an ordinary folder. Turn off "Accept commands" in the mod's options to refuse all commands. The mod then only exports the city, and still pauses it when the money runs out.
 - **The bridge does not borrow by accident.** A lot, road, bus line, park or expansion that costs more than the balance is refused, unless the command has `"allowLoan": true`.
 - **The game pauses before the money runs out.** At the start of a month, the mod pauses the game when the city loses money and the cash lasts less than three months. You can turn this off in the options.
+- **The client saves before a big demolition.** `bridge.py send` makes a new save when a plan takes down five or more roads and buildings, at most once per game month. You can also ask for one with `python bridge.py save`.
+- **The client refuses new homes when the city is not ready for them**, in cities of 5,000 residents and more. See [the homes check](docs/CLIENT.md#the-check-before-new-homes).
 - **Plans belong to one loaded city.** The mod refuses commands that were planned for another city, or before the city was loaded again.
 
 ## Licence

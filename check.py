@@ -55,10 +55,10 @@ def left(lots):
     return [f'{len(places)} x {estate} {why}, at {places[:4]}' for (estate, why), places in sorted(groups.items(), key=lambda item: -len(item[1]))]
 
 
-def problems(lots, load=1.2, people=100):
+def problems(lots, load=1.05, people=100):
     out = []
     for used, name, places, users, workers, jobs, at in services(lots):
-        if used > load: out.append(f'{name} at {at}: {users} users for {places} places ({used:.0%})')
+        if used > (0.9 if name in ('Police', 'Hospital', 'Elementary', 'HighSchool', 'University') else load): out.append(f'{name} at {at}: {users} users for {places} places ({used:.0%})')
         elif workers < jobs * 0.7: out.append(f'{name} at {at}: only {workers} of {jobs} jobs filled')
     for key, area in sorted(areas(lots).items(), key=lambda item: item[1]['health']):
         weak = [f'{name} {area[name]}' for name, limit in LIMITS.items() if area[name] < limit]
@@ -97,7 +97,16 @@ def buses(state):
         note = '' if cost <= BUS_LIMIT else ', REVISE' if months >= BUS_MONTHS else f', still new: check again in {BUS_MONTHS - months} months'
         rows.append(f"Bus line {line['line']}: {line['users']} riders, {line['buses']} of {line['wanted']} buses, {line['cost']:.0f} a month, {cost:.2f} per rider{note}")
     BUS_FILE.write_text(json.dumps(seen, indent=1), encoding='utf-8')
+    if state['transit'].get('whyMissing'): rows.append(f"{state['transit']['busesMissing']} buses missing: {state['transit']['whyMissing']}")
     return rows
+
+
+def people(state):
+    """What everyone with a trip does now, and when those at home and at work leave."""
+    now = state.get('people')
+    if not now: return []  # Mod before 0.11, or the game hasn't run since the city was loaded
+    return ['People: ' + ', '.join(f'{key} {value}' for key, value in now.items() if not isinstance(value, list)),
+            f"Leaving in the coming months, from home: {now['leavingHome']}, from work: {now['leavingWork']}"]
 
 
 if __name__ == '__main__':
@@ -110,7 +119,7 @@ if __name__ == '__main__':
     for line in bridge.warnings(state) + bridge.milestones(state): print(line)
     schools = sorted((lot['context'], lot['service'], [round(lot['center'][0]), round(lot['center'][2])]) for lot in lots if lot.get('context') is not None and lot['state'] == 'Built')
     if schools: print(f'Schools with a context below 40: {sum(school[0] < 40 for school in schools)} of {len(schools)}, lowest: ' + ', '.join(f'{name} at {at} {context:.0f}' for context, name, at in schools[:5]))
-    print('\n'.join(parking(lots) + slowed(state) + buses(state)))
+    print('\n'.join(parking(lots) + slowed(state) + buses(state) + people(state)))
     print('Monthly cost with 10 jobs:', {name: round(monthly(state, name, 10)) for name in COST})
     for name in PLACES:
         rows = [row for row in services(lots) if row[1] == name]

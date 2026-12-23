@@ -7,6 +7,11 @@
   python bridge.py probe X0 Z0 X1 Z1 STEP    terrain heights
   python bridge.py water [X0 Z0 X1 Z1 STEP]  map of the water, roads and buildings; the whole map without numbers
   python bridge.py milestones           the goals for the city's stars, with the game's own values
+  python bridge.py price plan.json      what a plan would cost and take down, without doing any of it
+  python bridge.py traffic              roads by load: cars arriving against what the road can take, and the queues
+  python bridge.py history              roads that jammed, the first one on top: that is where it started
+  python bridge.py history X Z          month by month, the road nearest to that point
+  python bridge.py save [NAME]          a new save of the city; never writes over another
   python bridge.py tax GROUP RATE [GROUP RATE ...]    what these rates would do, without setting them
 
 plan.json is a list of commands, or {"stopOnError": true, "commands": [...]}. See README.md.
@@ -19,6 +24,8 @@ import time
 import uuid
 from collections import Counter
 from pathlib import Path
+
+import homes_guard
 
 HERE = Path(__file__).resolve().parent
 
@@ -42,9 +49,49 @@ def read(name, attempts=20):
             time.sleep(0.1)
 
 
-def send(commands, stop_on_error=False, timeout=600):
-    """Sends commands and returns the finished results.json."""
+# Commands that can tell their price without doing anything
+QUOTED = {"add_road", "remove_road", "change_road", "remove_lot", "zone", "zone_row", "expand_service", "add_bus_line", "set_tax"}
+BIG_CHANGE = 5      # So many roads and buildings taken down at once call for a save first
+
+
+def version(state):
+    return tuple(int(part) for part in state.get("bridgeVersion", "0.10").split("."))
+
+
+def needs(state, wanted):
+    if version(state) < wanted:
+        sys.exit(f"This needs version {'.'.join(map(str, wanted))} of the mod.")
+
+
+def is_big(commands):
+    real = [c for c in commands if not c.get("quote")]
+    return (sum(c.get("type") in ("remove_lot", "remove_road") for c in real) >= BIG_CHANGE
+            or any(c.get("type") == "change_road" and c.get("demolish") for c in real))
+
+
+def save(name=None):
+    """Makes a new save and returns its result; stops the program when that fails."""
+    needs(read("state.json"), (0, 11))
+    results = send([{"type": "save_city", **({"name": name} if name else {})}], save_first=False)
+    result = (results["results"] or [{}])[0]
+    if not result.get("ok"):
+        sys.exit("The city was not saved: " + str(results["message"] or result.get("error")))
+    return result
+
+
+def send(commands, stop_on_error=False, timeout=600, save_first=True):
+    """Sends commands and returns the finished results.json. Before a big demolition it saves the city, once per game month."""
     state = read("state.json")
+    # An older mod ignores these and would demolish at once
+    if any(c.get("type") in ("remove_lot", "remove_road") and (c.get("quote") or "maxCost" in c) for c in commands):
+        needs(state, (0, 11))
+    homes = homes_guard.home_orders(commands)
+    if homes:
+        found = homes_guard.problems(commands, state, read("lots.json")["lots"], homes_guard.last_month(state["city"]))
+        if found:
+            sys.exit("Nothing was sent. No new homes now:\n  " + "\n  ".join(found))
+    if save_first and version(state) >= (0, 11) and is_big(commands) and (state.get("lastSave") or {}).get("month") != state["month"]:
+        print(f"Saved first as {save('Before change month ' + str(state['month']))['name']}")
     folder = bridge_folder()
     target = folder / "commands.json"
     if target.exists():
@@ -62,6 +109,8 @@ def send(commands, stop_on_error=False, timeout=600):
         except (FileNotFoundError, PermissionError):
             continue
         if results["batch"] == batch and results["status"] != "running":
+            if any(r.get("lots") and commands[r["index"]] in homes for r in results["results"]):
+                homes_guard.remember(state["city"], state["month"])
             return results
     if target.exists():
         target.unlink()
@@ -117,7 +166,7 @@ def snapshot(label):
 
 
 def warnings(state):
-    """Power, water and waste that run out, or soon will (from version 0.10 of the mod)."""
+    """Power, water and waste that run out or soon will, and from version 0.11 of the mod roads that are close to a jam."""
     return ["WARNING: " + text for text in state.get("warnings") or []]
 
 
@@ -183,6 +232,105 @@ def water_map(numbers):
         print(f"z {z0 + i * step:6.0f} " + "".join(grid[i]))
 
 
+def directions(state):
+    """Each direction of each road that the mod has figures for (from version 0.11)."""
+    for road in state["roads"]:
+        for side, end in (("towardStart", "start"), ("towardEnd", "end")):
+            if road.get(side):
+                yield road, road[end], road[side]
+
+
+def traffic(count=25):
+    state = read("state.json")
+    needs(state, (0, 11))
+    rows = sorted(directions(state), key=lambda row: (-(row[2]["blocked"] >= 0.25), -max(row[2]["load"] or 0, row[2]["queue"] / max(row[0]["length"], 1))))
+    print("Cars a minute, one way. Load: arriving against what the end of the road lets through; from 0.85 a jam is near. Blocked: how often the queue fills the road")
+    for road, end, t in rows[:count]:
+        load = "   ?" if t["load"] is None else f"{t['load']:4.2f}"
+        limit = "  ?" if t["capacityPerMinute"] is None else f"{t['capacityPerMinute']:3.0f}"
+        print(f"road {road['index']:4} at {[round(v) for v in road['mid'][::2]]} to {[round(v) for v in end[::2]]}: load {load} ({t['arrivingPerMinute']:3.0f} of {limit}), {t['lanes']} lanes, {t['crossing']}, "
+              f"{t['cars']:.0f} cars, queue {t['queue']:.0f} of {road['length']:.0f} m, blocked {t['blocked']:.0%}, flow {road['flowMin']}")
+
+
+def history(point=None, jam=0.3):
+    """Month by month from the file the mod keeps. Without a point: every road that jammed, in the order in which they did."""
+    state = read("state.json")
+    needs(state, (0, 11))
+    if not state.get("trafficHistory") or not (bridge_folder() / state["trafficHistory"]).exists():
+        sys.exit("There is no traffic history yet: the first month is written when it ends.")
+    data = read(state["trafficHistory"])
+    fields, roads = data["fields"], data["roads"]
+
+    def ends(name):
+        return [tuple(float(v) for v in end.split(",")) for end in name.split(" to ")]
+
+    if point:
+        def distance(name):
+            (ax, az), (bx, bz) = ends(name)
+            dx, dz = bx - ax, bz - az
+            along = max(0, min(1, ((point[0] - ax) * dx + (point[1] - az) * dz) / max(dx * dx + dz * dz, 1e-6)))
+            return ((ax + along * dx - point[0]) ** 2 + (az + along * dz - point[1]) ** 2) ** 0.5
+        name = min(roads, key=distance)
+        print(f"Road {name}, {distance(name):.0f} m from there")
+        print("month " + " ".join(f"{field:>16}" for field in fields))
+        for month, values in zip(roads[name]["months"], roads[name]["values"]):
+            print(f"{month:5} " + " ".join(f"{value:16g}" for value in values))
+        return
+    flow, load, queue, blocked = (fields.index(name) for name in ("flow", "load", "queue", "blocked"))
+    jams = []
+    for name, road in roads.items():
+        bad = [values[flow] < jam or values[blocked] >= 0.25 for values in road["values"]]
+        if any(bad):
+            first = bad.index(True)
+            jams.append((road["months"][first], -road["values"][first][blocked], name, road["values"][first], bad[-1] and road["months"][-1] == data["month"]))
+    if not jams:
+        print(f"No road jammed up to month {data['month']}.")
+    for month, _, name, values, still in sorted(jams):
+        print(f"month {month}: {name}, flow {values[flow]:g}, load {values[load]:g}, queue {values[queue]:.0f} m, blocked {values[blocked]:.0%}" + (", still jammed" if still else ""))
+
+
+def price(plan):
+    """Asks the game for the price of every command that has one. Nothing is built or taken down."""
+    commands = [{**c, "quote": True} for c in plan["commands"] if c.get("type") in QUOTED]
+    other = Counter(c.get("type") for c in plan["commands"] if c.get("type") not in QUOTED)
+    if not commands:
+        sys.exit("Nothing in this plan has a price to ask for.")
+    needs(read("state.json"), (0, 11))
+    results = send(commands)
+    good = [r for r in results["results"] if r["ok"]]
+    for r in results["results"]:
+        command = commands[r["index"]]
+        print(f"  {command['type']} {command.get('id', '')} {command.get('at', command.get('start', command.get('estate', '')))}: " + (told(r) if r["ok"] else r["error"]))
+    total = sum(r.get("quote", r.get("price", 0)) for r in good)
+    people, workers, stops = (sum(r.get(key, 0) for r in good) for key in ("residents", "workers", "busStops"))
+    print(f"Together {total:.0f}, the city has {read('state.json')['budget']['balance']:.0f}. {people} residents and {workers} workers lose their place"
+          + (f", {stops} bus stops are on these roads" if stops else "") + ".")
+    if other:
+        print("Without a price: " + ", ".join(f"{n} x {kind}" for kind, n in other.items()))
+
+
+def told(r):
+    """A price in words. Below zero the city gets money back."""
+    if "was" in r:
+        return "would change " + tax_line(r)
+    text = f"would cost {r.get('quote', r.get('price', 0)):.0f}"
+    if "planned" in r:
+        text += f" for {len(r['planned'])} lots {[p['cells'] + [p['floors']] for p in r['planned']]}"
+    if "monthly" in r:
+        text += f", {r['monthly']:.0f} a month"
+    if r.get("bridge"):
+        text += f", as a bridge ({r['overWater']:.0f} m over water)"
+    if r.get("demolishes"):
+        text += f", of which {r['demolitionCost']:.0f} for taking down {r['demolishes']} buildings"
+    if r.get("residents") or r.get("workers"):
+        text += f", {r['residents']} residents and {r['workers']} workers"
+    if r.get("busStops"):
+        text += f", {r['busStops']} bus stops on it"
+    if r.get("losesAccess"):
+        text += ", and buildings along it lose their access"
+    return text
+
+
 def roads():
     for r in sorted(read("state.json")["roads"], key=lambda r: 1 if r.get("flowMean") is None else r["flowMean"]):
         print(f"{r['index']:5} width {r['width']:2} style {r['style']:2} length {r['length']:7} flow min {r.get('flowMin')} mean {r.get('flowMean')}  {r['start']} -> {r['end']}  mid {r['mid']}")
@@ -191,11 +339,15 @@ def roads():
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="action", required=True)
-    for name in ("path", "summary", "roads", "milestones"):
+    for name in ("path", "summary", "roads", "milestones", "traffic"):
         sub.add_parser(name)
     sender = sub.add_parser("send")
     sender.add_argument("plan")
     sender.add_argument("--timeout", type=float, default=600)
+    sender.add_argument("--no-save", action="store_true", help="no save before a big demolition")
+    sub.add_parser("price").add_argument("plan")
+    sub.add_parser("save").add_argument("name", nargs="*")
+    sub.add_parser("history").add_argument("numbers", type=float, nargs="*", metavar="N")
     snapper = sub.add_parser("snapshot")
     snapper.add_argument("label")
     prober = sub.add_parser("probe")
@@ -214,6 +366,18 @@ def main():
         snapshot(args.label)
     elif args.action == "roads":
         roads()
+    elif args.action == "traffic":
+        traffic()
+    elif args.action == "history":
+        if len(args.numbers) not in (0, 2):
+            parser.error("history takes no numbers, or X Z")
+        history(args.numbers)
+    elif args.action == "save":
+        r = save(" ".join(args.name))
+        print(f"Saved as {r['name']} in {r['seconds']} s, {r['warnings']} warnings")
+    elif args.action == "price":
+        plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
+        price({"commands": plan} if isinstance(plan, list) else plan)
     elif args.action == "milestones":
         print("\n".join(milestones(everything=True)))
     elif args.action == "water":
@@ -237,18 +401,21 @@ def main():
         plan = json.loads(Path(args.plan).read_text(encoding="utf-8"))
         if isinstance(plan, list):
             plan = {"commands": plan}
-        results = send(plan["commands"], plan.get("stopOnError", False), args.timeout)
+        results = send(plan["commands"], plan.get("stopOnError", False), args.timeout, not args.no_save)
         done = len(results["results"]) - results["refused"]
         print(f"{results['status']}: {done} of {results['total']} done, {results['refused']} refused, {results['charged']:.0f} charged. {results['message'] or ''}")
         for r in results["results"]:
             if not r["ok"]:
                 print(f"  #{r['index']} {r.get('id', '')}: {r['error']}")
-            elif "was" in r and ("rate" in r or "quotedRate" in r):
-                print(f"  #{r['index']} {r.get('id', '')}: {'would change ' if 'quotedRate' in r else ''}{tax_line(r)}")
-            elif "quote" in r:
-                print(f"  #{r['index']} {r.get('id', '')}: would cost {r['quote']:.0f}" + (f" for {len(r['planned'])} lots {[p['cells'] + [p['floors']] for p in r['planned']]}" if 'planned' in r else '') + (f", {r['monthly']:.0f} a month" if 'monthly' in r else '') + (f", as a bridge ({r['overWater']:.0f} m over water)" if r.get('bridge') else ''))
+            elif "quote" in r or "quotedRate" in r:
+                print(f"  #{r['index']} {r.get('id', '')}: {told(r)}")
+            elif "was" in r and "rate" in r:
+                print(f"  #{r['index']} {r.get('id', '')}: {tax_line(r)}")
             elif r.get("lots"):
                 print(f"  #{r['index']} {r.get('id', '')}: {len(r['lots'])} lots, cost {r['cost']:.0f}")
+            for key, text in (("busStopsKept", "bus stops kept"), ("busStopsRestored", "bus stops brought back"), ("busLinesLost", "bus lines lost"), ("busStopsWaiting", "bus stops not brought back")):
+                if key in r:
+                    print(f"  #{r['index']} {r.get('id', '')}: {text}: {r[key]}")
         for line in warnings(results):
             print(line)
         sys.exit(0 if results["status"] == "done" and not results["refused"] else 1)

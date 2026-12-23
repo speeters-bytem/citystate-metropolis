@@ -10,6 +10,7 @@
 | `lots.json` | the mod | When a city is loaded, each game month, and after each batch |
 | `commands.json` | the client | When it sends a batch. The mod deletes it when it picks it up |
 | `results.json` | the mod | During and after each batch |
+| `traffic-<city>.json` | the mod | Each game month. See [traffic history](#traffic-history) |
 
 Points are `[x, y, z]` in metres, where y is the height, unless this page says `[x, z]`.
 
@@ -20,6 +21,7 @@ Points are `[x, y, z]` in metres, where y is the height, unless this page says `
 | Field | Meaning |
 |---|---|
 | `protocol` | Version of the file format, now 1 |
+| `bridgeVersion` | Version of the mod. Missing before 0.11 |
 | `city` | Identifies this loaded city. New each time a city is loaded |
 | `exportedAtUtc` | Real time of the export |
 | `gameVersion` | Version of the game |
@@ -27,6 +29,9 @@ Points are `[x, y, z]` in metres, where y is the height, unless this page says `
 | `acceptsCommands`, `chargesBudget` | Two of the mod's options |
 | `speed` | 0 when the game is paused, otherwise 1 to 3 |
 | `alarm` | Why the mod paused the game, or `null`. It stays until `set_speed` starts the game again |
+| `lastSave` | The last save made with `save_city` since the city was loaded: `name`, `month` and `day`. `null` when there is none |
+| `trafficTick` | The moment of the last count of the cars. 60 ticks are one second of driving |
+| `trafficHistory` | Name of the [traffic history](#traffic-history) file |
 | `cursor` | The point on the ground under the mouse |
 | `terrains` | The map tiles, each with `min` (corner) and `size` |
 
@@ -92,15 +97,34 @@ The load on `power`, `water` and `waste`. 1 is full capacity; above 1 is a short
 | `monthsLeft` | How long the capacity lasts at that growth. `null` when the use does not grow |
 | `warning` | A sentence when it is over its limit, or soon will be; otherwise `null` |
 
-`warnings` is the list of those sentences. When power or water is over its capacity, the game stops all new building.
+`warnings` is the list of those sentences, followed by one for each of up to six roads that are jammed or close to it. When power or water is over its capacity, the game stops all new building.
 
 ### milestones
 
 `earned` is the number of stars, and `blockedByCheats` tells whether cheats keep the city from earning more. `goals` lists every goal: `milestone` (which star), `goal` and `text` (its name), `value` now, `target`, `unit`, `met`, and `atMost`, which is `true` when the value must stay at or below the target.
 
+### people
+
+What everyone with a trip does at `trafficTick`, one for each household that travels. `null` until the game has run for a second.
+
+| Field | Meaning |
+|---|---|
+| `driving`, `walking`, `cycling` | On their way. Walking includes the walk to a bus stop |
+| `waitingForBus`, `onBus`, `parking` | At a stop, in a bus, or looking for a place to park |
+| `atHome`, `atWork`, `elsewhere` | Where the others are. Elsewhere is shops, schools and parks |
+| `otherVehicles`, `buses` | Deliveries and services, and buses and trains, on the road |
+| `leavingHome`, `leavingWork` | When those at home and at work leave: 13 numbers, for this coming month, the next one, and so on. The last one counts everything later |
+
 ### transit
 
-`depots` is the number of bus depots. `lines` has an entry per bus line:
+| Field | Meaning |
+|---|---|
+| `depots`, `busPlaces` | Bus depots, and the bus places in all of them |
+| `busesReady` | Buses in open depots |
+| `busesNeeded`, `busesRunning`, `busesMissing` | Buses the lines ask for, those that drive, and the difference |
+| `whyMissing` | A sentence with the reason, or `null` |
+
+`lines` has an entry per bus line:
 
 | Field | Meaning |
 |---|---|
@@ -192,8 +216,34 @@ Each branch has `road` (index), `from` (a point `[x, z]` in the direction of tha
 | `width`, `style`, `length` | See [road styles](#road-styles); length in metres |
 | `bridge`, `tunnel` | Whether it is one |
 | `flowMin`, `flowMean` | Traffic flow of its slowest lane and on average: 1 is free, near 0 is jammed. `null` while no traffic runs |
+| `speedLimit`, `drivingSpeed` | Metres per second. The driving speed is lower in bends |
+| `towardStart`, `towardEnd` | [Traffic per direction](#traffic-per-direction), towards each end of the road |
 | `carsParked` | Cars parked along the street |
 | `slowedByParking` | `true` when parked cars halve the speed on this street |
+
+### Traffic per direction
+
+`towardStart` and `towardEnd` are `null` for a direction without car lanes. One game month is 60 seconds of driving, so "per minute" is also per month. Averages cover about the last minute. These figures have not been checked against the game yet.
+
+| Field | Meaning |
+|---|---|
+| `lanes` | Car lanes in this direction |
+| `crossing` | What is at that end: `Light`, `Stop`, `Yield`, `Free` (right of way), `Highway`, `Bend` (no crossing) or `DeadEnd` |
+| `carsNow`, `queueNow` | Cars, and metres of queue, at `trafficTick` itself |
+| `cars`, `room`, `carLength` | Cars on it, how many fit, and their average length in metres |
+| `arrivingPerMinute`, `passingPerMinute` | Cars that came onto the road, and that passed its end |
+| `entered`, `passed` | The same as counters since the city was loaded |
+| `capacityPerMinute` | How many cars the end lets through. `null` at stop and yield signs |
+| `load` | Arriving divided by capacity. From 0.85 a jam is near |
+| `queue`, `blocked` | Metres of standing cars, and the share of the time that they fill the whole road |
+| `secondsUntilBlocked` | How long an empty road takes to fill, when more cars arrive than get through. Otherwise `null` |
+| `samples` | How many times the mod looked. It judges a road from 60 |
+
+A jammed road lets few new cars in, so its `load` drops: look at `queue` and `blocked` then. The mod looks once a second, so it misses some cars on roads shorter than about 15 m.
+
+## Traffic history
+
+`traffic-<city>.json` keeps up to 60 months per road. `month` is the last one written and `fields` names the columns: `flow`, `load`, `queue`, `blocked`, `cars` and `passingPerMinute`. `roads` has an entry per road, named after its two ends, with `months` and, for each month, a row of `values`. `python bridge.py history` reads it for you.
 
 ## lots.json
 

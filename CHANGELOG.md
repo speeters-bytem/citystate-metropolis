@@ -1,8 +1,23 @@
 # Changelog
 
+## 0.11 (2026-12-23)
+
+- `save_city` and `python bridge.py save` make a new save, and never write over another. `send` does this by itself before a plan that takes down five or more roads and buildings.
+- `change_road` gives a road another width or type and keeps its junctions and bus stops. With `quote` it reports the price and what would be demolished. **The quote works in the game. A real change is not tested yet.**
+- `remove_road` and `remove_lot` take `quote` and `maxCost`, and are refused when they cost more than the city has. `python bridge.py price plan.json` asks for the price of a whole plan.
+- Bus stops come back when a removed road is built again in the same place. **Not tested in the game yet.**
+- `state.json`: cars, capacity, load and queue for each direction of each road. `python bridge.py traffic` lists the busiest roads, and `python bridge.py history` shows where a jam started. **These figures are not checked against the game yet.**
+- A warning before a road jams, on the screen and in `warnings`. The option "Warn before a road jams" turns off the message on the screen. **No such warning has been seen in the game yet.**
+- `state.json`: `people` counts who drives, rides, is at home or at work, and when they leave. `transit` tells how many buses are missing and why.
+- **`send` now refuses new homes in a city of 5,000 residents or more when traffic, jobs or roads are not ready for them.** See [the check before new homes](docs/CLIENT.md#the-check-before-new-homes).
+- New scripts: `capacity.py`, `homes_guard.py` and `roadwatch.py`.
+- `check.py` warns earlier: from 90% for police, hospitals and schools, and from 105% for other services.
+- `repay_loan` has now worked in the game, and the tax forecast was compared with one real change.
+- Best practices: many new lessons on traffic jams, bus lines, schools and new homes.
+
 ## 0.10 (2026-12-23)
 
-- `set_tax` reports what the new rate does to the monthly balance, incomes and jobs. With `quote` it only reports. `python bridge.py tax LC 12` asks the same. **The forecast is not compared with a real tax change yet.**
+- `set_tax` reports what the new rate does to the monthly balance, incomes and jobs. With `quote` it only reports. `python bridge.py tax LC 12` asks the same. **Compared with one real tax change: see [set_tax](docs/COMMANDS.md#set_tax).**
 - Warnings before power, water or waste runs out: on the screen, in `warnings` in `state.json` and `results.json`, and with details in `utilityForecast`. The option "Warn before power, water or waste runs out" turns off the message on the screen. **No warning has appeared in the game yet, and the growth and the months left are not checked.**
 - `probe` can report water depths, and `python bridge.py water` draws a map of the water.
 - The `quote` of a road includes the price of a bridge, and reports how much of it lies over water. **That price is not compared with a built bridge yet.**
@@ -56,7 +71,7 @@
 ## 0.5 (2026-12-22)
 
 - Game speed: `set_speed` pauses the game or sets its speed.
-- Money: `move_fund` moves money in and out of the sovereign fund, and `repay_loan` repays the loan. **`repay_loan` is not tested in the game yet.**
+- Money: `move_fund` moves money in and out of the sovereign fund, and `repay_loan` repays the loan.
 - The mod pauses the game at the start of a month when the city loses money and the cash lasts less than three months. The option "Pause when the money runs out" turns this off.
 - `state.json`: `speed`, `alarm`, `budget.fund` and `budget.roadsUpkeep`.
 - `check.py` lists service buildings that are too full or short of staff, and neighbourhoods with low scores.

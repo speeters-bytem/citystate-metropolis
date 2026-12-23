@@ -38,7 +38,9 @@ Any language that can read and write JSON files will do. `send` in [bridge.py](.
 |---|---|
 | `Bridge.cs` | The mod itself: options, reading commands, roads, taxes, terrain, exporting |
 | `Zoning.cs` | `zone` and `zone_row`, through the game's zoning tool |
-| `Transit.cs` | Bus lines, through the game's line tool, and `rethink_trips` |
+| `Jobs.cs` | `change_road` and `save_city`, which take more than one frame |
+| `Traffic.cs` | Cars, load and queues per road, what people are doing, the traffic history and its warnings |
+| `Transit.cs` | Bus lines, through the game's line tool, stops that come back, and `rethink_trips` |
 | `Props.cs` | Trees, benches and other props |
 | `Junctions.cs` | Lights, signs and lanes |
 | `Services.cs` | Expanding and funding service buildings, and their monthly cost |
@@ -49,6 +51,9 @@ Any language that can read and write JSON files will do. `send` in [bridge.py](.
 | `keep_workshop_id.py` | Runs during an install: keeps the Workshop number of the installed mod |
 | `street.py` | Finds lots that would leave if their street lost its trees |
 | `check.py` | Finds overloaded services and weak neighbourhoods in the exported files |
+| `capacity.py` | Calculates how many cars a road can take. `Traffic.cs` uses the same numbers: change both together |
+| `homes_guard.py` | The check that `bridge.py` runs before it sends new homes |
+| `roadwatch.py` | Keeps a log of the traffic flow and warns about roads that slow down |
 | `mod.json` | The mod's name, version and id. The id also names the exchange folder, so do not change it |
 | `ClaudeBridge.csproj` | Build and install |
 
@@ -58,6 +63,7 @@ Building and changing roads, removing lots, and placing and removing props use `
 
 - **Zoning** drives the game's own zoning tool. That tool follows the mouse, so the mod holds the cursor position and keeps the player's tools closed while a lot is placed. The game's own checks and prices apply.
 - **Bus lines** call private methods of the game's line tool. When one is missing, the command is refused with a message.
+- **Changing a road** and **saving** call private methods of the game's road tool and save window. When one is missing, the command is refused with a message.
 - **Expanding a service** calls a private method of the game's building window. When it is missing, the command is refused with a message.
 - **Signals and lanes** set the same data as the game's own editors.
 - **Exports** read many of the game's own fields. If one is renamed, the mod must be built again, and perhaps changed.
@@ -71,7 +77,7 @@ Code loads once per game start, so restart the game to try a change.
 ## Known limits
 
 - There is no undo. Save the city first.
-- A road with lots along it cannot be widened.
+- Widening a road takes down the buildings that stand in the way.
 - Only bus lines, no other transit.
 - The timing of traffic lights is the game's.
 - The mod only works while a city is loaded, and with one city at a time.
