@@ -42,6 +42,7 @@ Any language that can read and write JSON files will do. `send` in [bridge.py](.
 | `Props.cs` | Trees, benches and other props |
 | `Junctions.cs` | Lights, signs and lanes |
 | `Services.cs` | Expanding and funding service buildings, and their monthly cost |
+| `Forecast.cs` | The effect of a tax change, the outlook for power, water and waste, the goals for stars, and water depths |
 | `Money.cs` | Game speed, the sovereign fund, the loan, and the pause before the money runs out |
 | `ScreenText.cs` | The line with coordinates and direction at the top of the screen, and the captions at the bottom |
 | `bridge.py` | The client |

@@ -107,6 +107,9 @@ if __name__ == '__main__':
         for key, area in sorted(areas(lots).items()): print(key, area)
     else: print('\n'.join(problems(lots) + left(lots)) or 'No problems')
     state = bridge.read('state.json')
+    for line in bridge.warnings(state) + bridge.milestones(state): print(line)
+    schools = sorted((lot['context'], lot['service'], [round(lot['center'][0]), round(lot['center'][2])]) for lot in lots if lot.get('context') is not None and lot['state'] == 'Built')
+    if schools: print(f'Schools with a context below 40: {sum(school[0] < 40 for school in schools)} of {len(schools)}, lowest: ' + ', '.join(f'{name} at {at} {context:.0f}' for context, name, at in schools[:5]))
     print('\n'.join(parking(lots) + slowed(state) + buses(state)))
     print('Monthly cost with 10 jobs:', {name: round(monthly(state, name, 10)) for name in COST})
     for name in PLACES:

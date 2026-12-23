@@ -62,7 +62,7 @@ If this prints nothing, ask the player: in Steam, right-click the game > Manage 
 
 Choose one with the player:
 
-- **Subscribe on the Steam Workshop.** The player opens the [Workshop page](https://steamcommunity.com/sharedfiles/filedetails/?id=3861179307), presses Subscribe and restarts the game. You then need no .NET SDK. The Workshop version can be older than this repository: when a command is refused as an unknown type, build the mod instead.
+- **Subscribe on the Steam Workshop.** The player opens the [Workshop page](https://steamcommunity.com/sharedfiles/filedetails/?id=3861179307), presses Subscribe and restarts the game. You then need no .NET SDK. The Workshop version can be older than this repository: when a command is refused as an unknown type or a guide mentions something that is missing, build the mod instead.
 - **Build it from this folder.** That gives the newest version and takes one command. The build uses files of the installed game, so it works only on a PC that has the game. When the player has both, the game uses the one you built.
 
 To build:
@@ -112,6 +112,8 @@ Select-String -Path "$env:USERPROFILE\AppData\LocalLow\Andy Sztark\Citystate Met
 |---|---|
 | `python bridge.py summary` | Money, demand per type, scores, unemployment, buses |
 | `python bridge.py roads` | Every road with its position and traffic, most jammed first |
+| `python bridge.py water` | A map of water, roads, buildings and dry land, for planning new districts |
+| `python bridge.py milestones` | The goals for the city's stars |
 | `python check.py` | Problems: full services, weak neighbourhoods, abandoned buildings |
 
 `python bridge.py path` prints the folder with `state.json` and `lots.json`, which hold everything else. They are large: read the fields you need with a small Python script instead of opening them whole. [Exported data](docs/DATA.md) explains every field, and the letters of the building types such as `LC` and `BO`.
@@ -153,9 +155,10 @@ A way of working that keeps the city healthy:
 1. Read the city, and pick the weakest point: money, power and water, traffic, jobs or services.
 2. Plan one small step. Ask for the prices, and for services also the monthly cost that the quote reports.
 3. Send it, let at least one game month pass, and read the city again.
-4. Compare the result with what you expected, and tell the player in a few sentences.
+4. Before you change a tax, run `python bridge.py tax GROUP RATE`. A small change can cost a large city thousands a month.
+5. Compare the result with what you expected, and tell the player in a few sentences.
 
-Watch the monthly cash flow after each step. The mod pauses the game when the city loses money and the cash lasts less than three months; `alarm` in `state.json` then says so.
+Watch the monthly cash flow and the `WARNING` lines after each step. When power or water is over its capacity, the game stops all new building. The mod pauses the game when the city loses money and the cash lasts less than three months; `alarm` in `state.json` then says so.
 
 Keep your own notes about this city in the folder `notes`, so that a next session can continue. Git ignores `plans`, `notes` and `progress`.
 

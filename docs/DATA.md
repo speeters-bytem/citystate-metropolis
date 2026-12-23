@@ -60,6 +60,7 @@ One entry per building type that has demand or population.
 | `population` | People of this type |
 | `taxRate` | Percent. Change it with [`set_tax`](COMMANDS.md#set_tax) |
 | `taxIncome`, `expenses` | Money in and out |
+| `taxPoint` | What one point of tax on this group brings in per month |
 
 ### Building types
 
@@ -78,6 +79,24 @@ The game can have more types than these.
 ### utilities
 
 The load on `power`, `water` and `waste`. 1 is full capacity; above 1 is a shortage.
+
+### utilityForecast and warnings
+
+`utilityForecast` has an entry for `power`, `water` and `waste`:
+
+| Field | Meaning |
+|---|---|
+| `used`, `capacity`, `load` | Use, capacity, and the one divided by the other |
+| `loadWhenFull` | The load once the zoned lots have their smallest building and all jobs are filled |
+| `growthPerMonth` | Average growth of the use over the last six months. `null` in the first months after loading |
+| `monthsLeft` | How long the capacity lasts at that growth. `null` when the use does not grow |
+| `warning` | A sentence when it is over its limit, or soon will be; otherwise `null` |
+
+`warnings` is the list of those sentences. When power or water is over its capacity, the game stops all new building.
+
+### milestones
+
+`earned` is the number of stars, and `blockedByCheats` tells whether cheats keep the city from earning more. `goals` lists every goal: `milestone` (which star), `goal` and `text` (its name), `value` now, `target`, `unit`, `met`, and `atMost`, which is `true` when the value must stay at or below the target.
 
 ### transit
 
@@ -192,6 +211,7 @@ Each branch has `road` (index), `from` (a point `[x, z]` in the direction of tha
 | `residents`, `jobs`, `workers` | People who live there (for a service: its users), places to work, people who work there |
 | `capacity` | Places in a service building with its present staff. `null` for other lots |
 | `parking`, `carSpaces`, `carShare` | How well its parking meets the need, from 0 to 100; its own spaces; the share of its people who come by car, from 0 to 1 |
+| `context` | The socio-economic context of a school, from the incomes of the homes that use it. `null` for other lots |
 | `monthlyCost`, `funding` | What a service building costs per month, and its funding in percent. `null` for other lots |
 | `floors`, `cells` | Height, and `[width, depth]` in cells of 6 m |
 | `road` | Index of the road it is reached by |
@@ -207,6 +227,7 @@ Each branch has `road` (index), `from` (a point `[x, z]` in the direction of tha
 | `city` | The loaded city |
 | `total`, `refused` | Commands in the batch, and how many were refused |
 | `charged` | What the city paid in all |
+| `warnings` | As in `state.json`, once the batch is finished |
 | `results` | One entry per command that ran |
 
 | Status | Meaning |

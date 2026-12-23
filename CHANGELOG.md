@@ -1,9 +1,20 @@
 # Changelog
 
+## 0.10 (2026-12-23)
+
+- `set_tax` reports what the new rate does to the monthly balance, incomes and jobs. With `quote` it only reports. `python bridge.py tax LC 12` asks the same. **The forecast is not compared with a real tax change yet.**
+- Warnings before power, water or waste runs out: on the screen, in `warnings` in `state.json` and `results.json`, and with details in `utilityForecast`. The option "Warn before power, water or waste runs out" turns off the message on the screen. **No warning has appeared in the game yet, and the growth and the months left are not checked.**
+- `probe` can report water depths, and `python bridge.py water` draws a map of the water.
+- The `quote` of a road includes the price of a bridge, and reports how much of it lies over water. **That price is not compared with a built bridge yet.**
+- `milestones` in `state.json` and `python bridge.py milestones`: the goals for the city's stars, with the game's own values.
+- `state.json`: `taxPoint` per group. `lots.json`: `context` per school.
+- `remove_props`, `garage` and the automatic pause have now worked in the game.
+- Best practices: many new lessons on traffic, tunnels, taxes and incomes.
+
 ## 0.9 (2026-12-22)
 
 - `state.json`: `carsParked` and `slowedByParking` per road. `lots.json`: `parking`, `carSpaces` and `carShare` per lot.
-- `zone` and `zone_row` take `parking`, the game's parking slider, and `garage` for parking under the building. **Not tested in the game yet.**
+- `zone` and `zone_row` take `parking`, the game's parking slider, and `garage` for parking under the building. **`parking` did not work as expected in its one test: see [zone](docs/COMMANDS.md#zone).**
 - `check.py` lists the buildings shortest of parking, the streets where parked cars slow the traffic, and the cost per rider of each bus line.
 - Installing keeps the Workshop number that the game wrote into the installed mod.
 - The mod is on the [Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3861179307). The guides explain how to use it without building.
@@ -46,7 +57,7 @@
 
 - Game speed: `set_speed` pauses the game or sets its speed.
 - Money: `move_fund` moves money in and out of the sovereign fund, and `repay_loan` repays the loan. **`repay_loan` is not tested in the game yet.**
-- The mod pauses the game at the start of a month when the city loses money and the cash lasts less than three months. The option "Pause when the money runs out" turns this off. **Not tested in the game yet.**
+- The mod pauses the game at the start of a month when the city loses money and the cash lasts less than three months. The option "Pause when the money runs out" turns this off.
 - `state.json`: `speed`, `alarm`, `budget.fund` and `budget.roadsUpkeep`.
 - `check.py` lists service buildings that are too full or short of staff, and neighbourhoods with low scores.
 - Best practices: lessons on bus lines, the monthly cost of services, and parks.
@@ -54,7 +65,7 @@
 ## 0.4 (2026-12-22)
 
 - Buses: `rethink_trips` asks people who are at home to choose between car and bus again, and counts why others don't take the bus.
-- Parks: `add_props` and `remove_props` for trees, benches and other props. **`remove_props` is not tested in the game yet.**
+- Parks: `add_props` and `remove_props` for trees, benches and other props.
 - `state.json`: `propTypes` and `parksUpkeep`. `lots.json`: `nature` and `environment` per lot.
 - Best practices: lessons on traffic lights, bus lines, landfills and parks.
 

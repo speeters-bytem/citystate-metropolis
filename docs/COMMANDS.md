@@ -19,7 +19,7 @@ The coordinates in the examples come from one city. Use your own.
 | Field | Works on | Effect |
 |---|---|---|
 | `allowLoan` | `add_road`, `zone`, `zone_row`, `add_bus_line`, `add_props`, `expand_service` | `true` allows a price above the balance; the game then borrows. Without it the command is refused |
-| `quote` | `add_road`, `zone`, `zone_row`, `add_bus_line`, `expand_service` | `true` reports the price and builds nothing |
+| `quote` | `add_road`, `zone`, `zone_row`, `add_bus_line`, `expand_service` | `true` reports the price and builds nothing. For `set_tax` it reports the effect and changes nothing |
 | `maxCost` | `zone`, `zone_row`, `expand_service` | Refuses a higher price |
 
 The price of a road is estimated from its length for the loan check, and charged exactly after it is built.
@@ -59,7 +59,7 @@ A `quote` for a road or an expansion is refused when it costs more than the bala
 
 An end given as `[x, z]` takes the height of the junction or road it lands on, so it connects there. Landing in the middle of a road splits that road.
 
-Returns `mid`, `length`, `bridge`, `tunnel` and `cost`. With `quote` it returns only `length` and `quote`. That price is for a road on the ground: it does not include a bridge, and does not check whether the road can be built there. It can be a bit high, because junctions take up part of the length: a road of 180 m was quoted at 1,008 and cost 907.
+Returns `mid`, `length`, `bridge`, `tunnel` and `cost`. With `quote` it returns only `length`, `quote`, `bridge` and `overWater`, the metres over water. A road that is high above the ground or crosses water becomes a bridge, which costs three times as much; the quote includes that, but has not been compared with a built bridge yet. It does not check whether the road can be built there. It can be a bit high, because junctions take up part of the length: a road of 180 m was quoted at 1,008 and cost 907.
 
 ### remove_road
 
@@ -118,7 +118,7 @@ Returns `settings`, `roadPoint`, `lots` and `cost`. With `quote` it returns `quo
 
 - Homes and businesses are built when there is demand. Services are built at once.
 - The game picks the building, and may pick another one the next time. Set `maxCost` when the price matters.
-- `parking` and `garage` have not been tested in the game yet.
+- `garage` works: a shop with 76 workers and no spaces of its own scored 100 on parking. Do not count on `parking`: in the one test, `"parking": 80` was accepted, but the shop got 8 spaces for 94 workers and scored 0.
 - The game may make a lot smaller to fit. The result has its real size.
 - Highways, footpaths and roads with the `Highspeed` sidewalk cannot be zoned along.
 - Zoning right after building the road can be refused. Send roads and lots as separate batches.
@@ -163,7 +163,7 @@ A prop costs 60, plus upkeep every month. Returns `placed`, `blocked` (the point
 
 ### remove_props
 
-Removes **every** placed prop within `radius` metres of `at`, also those the player placed by hand. `radius` is 2 by default and at most 100. Returns `removed`. The bridge gives no refund. This command has not been tested in the game yet.
+Removes **every** placed prop within `radius` metres of `at`, also those the player placed by hand. `radius` is 2 by default and at most 100. Returns `removed`. The bridge gives no refund.
 
 ```json
 [{"type": "remove_props", "at": [1043, -692], "radius": 2}]
@@ -320,12 +320,24 @@ Sets the tax rate of one group.
 |---|---|
 | `estate` | A group from `estates` in `state.json`, such as `MC`. See [building types](DATA.md#building-types) |
 | `rate` | Percent, 0 to 45 in Early Access v1.2 |
+| `quote` | `true` only reports the effect. **Before version 0.10 the mod ignores this and sets the rate** |
 
 ```json
 [{"type": "set_tax", "estate": "MC", "rate": 16}]
 ```
 
-Returns `was` and `rate`.
+Returns `was` and `rate`, or `quotedRate` with `quote`, and a forecast made with the game's own formulas:
+
+| Result | Meaning |
+|---|---|
+| `monthly` | Change in tax income per month, at once |
+| `monthlyLater` | The same once productivity has followed, with the same residents and jobs |
+| `balanceAfter` | The monthly cash flow right after the change |
+| `wealth` | Change in wealth of the average resident, in points |
+| `middleAndHigh` | Percent of residents whose home can be middle or high income, `[before, after]`. The city follows slowly |
+| `jobsWanted` | Change in the jobs that a business group wants. Only for shops, offices and industry |
+
+The forecast looks at one change at a time and leaves out people who move in or out. A result without these fields means that the forecast failed; the tax itself still works. The forecast has not been compared with a real tax change yet.
 
 ### set_speed
 
@@ -381,7 +393,7 @@ Terrain heights on a grid from `min` to `max`, both `[x, z]`, with `step` metres
 [{"type": "probe", "min": [0, 200], "max": [400, 500], "step": 100}]
 ```
 
-Returns `min`, `step` and `heights`: rows of increasing z, each with increasing x.
+Returns `min`, `step` and `heights`: rows of increasing z, each with increasing x. With `"water": true` it also returns `depths`, the metres of water at the same points, and `waterFrom`: from that depth on, the game refuses lots and makes a road a bridge. `python bridge.py water` draws this as a map.
 
 ### export
 
