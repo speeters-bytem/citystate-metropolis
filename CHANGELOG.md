@@ -5,9 +5,9 @@
 - `save_city` and `python bridge.py save` make a new save, and never write over another. `send` does this by itself before a plan that takes down five or more roads and buildings.
 - `change_road` gives a road another width or type and keeps its junctions and bus stops. With `quote` it reports the price and what would be demolished. **The quote works in the game. A real change is not tested yet.**
 - `remove_road` and `remove_lot` take `quote` and `maxCost`, and are refused when they cost more than the city has. `python bridge.py price plan.json` asks for the price of a whole plan.
-- Bus stops come back when a removed road is built again in the same place. **Not tested in the game yet.**
-- `state.json`: cars, capacity, load and queue for each direction of each road. `python bridge.py traffic` lists the busiest roads, and `python bridge.py history` shows where a jam started. **These figures are not checked against the game yet.**
-- A warning before a road jams, on the screen and in `warnings`. The option "Warn before a road jams" turns off the message on the screen. **No such warning has been seen in the game yet.**
+- Bus stops come back when a removed road is built again in the same place. This has worked in the game.
+- `state.json`: cars, capacity, load and queue for each direction of each road. `python bridge.py traffic` lists the busiest roads, and `python bridge.py history` shows where a jam started. The counts and queues work in the game. **The capacity, and so the load, is an estimate that is not compared with real traffic yet.**
+- A warning before a road jams, on the screen and in `warnings`. The option "Warn before a road jams" turns off the message on the screen. **The message on the screen has not been seen in the game yet.**
 - `state.json`: `people` counts who drives, rides, is at home or at work, and when they leave. `transit` tells how many buses are missing and why.
 - **`send` now refuses new homes in a city of 5,000 residents or more when traffic, jobs or roads are not ready for them.** See [the check before new homes](docs/CLIENT.md#the-check-before-new-homes).
 - New scripts: `capacity.py`, `homes_guard.py` and `roadwatch.py`.

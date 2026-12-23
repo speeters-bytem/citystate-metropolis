@@ -62,7 +62,7 @@ An end given as `[x, z]` takes the height of the junction or road it lands on, s
 
 Returns `mid`, `length`, `bridge`, `tunnel` and `cost`. With `quote` it returns only `length`, `quote`, `bridge` and `overWater`, the metres over water. A road that is high above the ground or crosses water becomes a bridge, which costs three times as much; the quote includes that, but has not been compared with a built bridge yet. It does not check whether the road can be built there. It can be a bit high, because junctions take up part of the length: a road of 180 m was quoted at 1,008 and cost 907.
 
-When a road with bus stops was removed earlier and this one lies in the same place, within 8 m, the mod puts the stops back. The result then has `busStopsRestored`, `busLines` and `busStopCost`, which is part of `cost`: 200 per stop, or the price of a new line when the game had deleted it. `busStopsWaiting` tells why stops could not come back. Not tested in the game yet.
+When a road with bus stops was removed earlier and this one lies in the same place, within 8 m, the mod puts the stops back. The result then has `busStopsRestored`, `busLines` and `busStopCost`, which is part of `cost`: 200 per stop, or the price of a new line when the game had deleted it. `busStopsWaiting` tells why stops could not come back.
 
 ### remove_road
 

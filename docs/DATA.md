@@ -223,7 +223,7 @@ Each branch has `road` (index), `from` (a point `[x, z]` in the direction of tha
 
 ### Traffic per direction
 
-`towardStart` and `towardEnd` are `null` for a direction without car lanes. One game month is 60 seconds of driving, so "per minute" is also per month. Averages cover about the last minute. These figures have not been checked against the game yet.
+`towardStart` and `towardEnd` are `null` for a direction without car lanes. One game month is 60 seconds of driving, so "per minute" is also per month. Averages cover about the last minute. The capacity, and so the load, is an estimate that has not been compared with real traffic yet. Just after a city is loaded, `arrivingPerMinute`, `load`, `capacityPerMinute` and `flowMin` can be `null` for some roads, so a script must allow for that.
 
 | Field | Meaning |
 |---|---|
