@@ -30,6 +30,7 @@ Points are `[x, y, z]` in metres, where y is the height, unless this page says `
 | `speed` | 0 when the game is paused, otherwise 1 to 3 |
 | `alarm` | Why the mod paused the game, or `null`. It stays until `set_speed` starts the game again |
 | `lastSave` | The last save made with `save_city` since the city was loaded: `name`, `month` and `day`. `null` when there is none |
+| `shoppersKeptInside` | How many people the mod kept at their shop when this city was loaded. See [loading a city](SETUP.md#loading-a-city) |
 | `trafficTick` | The moment of the last count of the cars. 60 ticks are one second of driving |
 | `trafficHistory` | Name of the [traffic history](#traffic-history) file |
 | `cursor` | The point on the ground under the mouse |

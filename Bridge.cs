@@ -19,10 +19,10 @@ namespace ClaudeBridge
 {
     public class BridgeMod : SGCodeMod
     {
-        public const string Version = "0.12"; // As in mod.json. Scripts ask for it before they use what an older mod would misread
+        public const string Version = "0.13"; // As in mod.json. Scripts ask for it before they use what an older mod would misread
 
         [Serializable]
-        public class Settings { public bool acceptCommands = true; public bool chargeBudget = true; public bool pauseWhenBroke = true; public bool showPosition = true; public bool followWork = true; public bool showCaptions = true; public bool warnUtilities = true; public bool warnTraffic = true; }
+        public class Settings { public bool acceptCommands = true; public bool chargeBudget = true; public bool pauseWhenBroke = true; public bool showPosition = true; public bool showDate = true; public bool followWork = true; public bool showCaptions = true; public bool warnUtilities = true; public bool warnTraffic = true; public bool calmLoad = true; }
 
         public Settings settings;
         BridgeRunner runner;
@@ -54,6 +54,9 @@ namespace ClaudeBridge
 
         public override void OnCityReady(bool loadedFromSave)
         {
+            Loading.parked = 0;
+            if (loadedFromSave && settings.calmLoad) City.Try("calm loading", () => { Loading.KeepShoppersInside(); return true; });
+            if (Loading.parked > 0) Log("Kept " + Loading.parked + " shoppers in the shops: loading had put their cars on the road.");
             runner.CityReady();
             Log("Bridge folder: " + runner.folder);
         }
@@ -72,6 +75,8 @@ namespace ClaudeBridge
             ui.AddToggle("Pause when the money runs out", settings.pauseWhenBroke, on => { settings.pauseWhenBroke = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Warn before power, water or waste runs out", settings.warnUtilities, on => { settings.warnUtilities = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Warn before a road jams", settings.warnTraffic, on => { settings.warnTraffic = on; SGModSettings.Save(this, settings); });
+            ui.AddToggle("Prevent the jam after loading a city", settings.calmLoad, on => { settings.calmLoad = on; SGModSettings.Save(this, settings); });
+            ui.AddToggle("Show the month and day", settings.showDate, on => { settings.showDate = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Show coordinates and direction", settings.showPosition, on => { settings.showPosition = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Move the camera to the work", settings.followWork, on => { settings.followWork = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Show what is being built and why", settings.showCaptions, on => { settings.showCaptions = on; SGModSettings.Save(this, settings); });
@@ -736,7 +741,7 @@ namespace ClaudeBridge
             double[] taxBases = City.Try("tax bases", Taxes.Bases);
             return new
             {
-                protocol = 1, bridgeVersion = BridgeMod.Version, trafficHistory = Traffic.History.FileName, trafficTick = Traffic.Tick, people = City.Try("people", Traffic.ExportPeople), lastSave = SaveJob.last, city, exportedAtUtc = DateTime.UtcNow.ToString("o"), gameVersion = world.version,
+                protocol = 1, bridgeVersion = BridgeMod.Version, trafficHistory = Traffic.History.FileName, trafficTick = Traffic.Tick, people = City.Try("people", Traffic.ExportPeople), lastSave = SaveJob.last, shoppersKeptInside = Loading.parked, city, exportedAtUtc = DateTime.UtcNow.ToString("o"), gameVersion = world.version,
                 month = world.totalMonths, world.day,
                 acceptsCommands = mod.settings.acceptCommands, chargesBudget = mod.settings.chargeBudget,
                 stats = new

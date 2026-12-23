@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace ClaudeBridge
 {
-    // What the mod writes on the screen: at the top the ground under the mouse and the way the camera looks,
+    // What the mod writes on the screen: at the top the date, the ground under the mouse and the way the camera looks,
     // at the bottom a caption about the work. x grows towards the east and z towards the north, as in the commands
     public class ScreenText : MonoBehaviour
     {
@@ -30,17 +30,27 @@ namespace ClaudeBridge
                 caption = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold, richText = false, wordWrap = true };
                 line.normal.textColor = caption.normal.textColor = Color.white;
             }
-            if (settings.showPosition && Metropolis_Camera._ != null && Raycaster.mainCamera != null) DrawPosition();
+            string top = Top();
+            if (top != "") DrawTop(top);
             if (settings.showCaptions && text != null && Time.unscaledTime < until) DrawCaption();
         }
 
-        void DrawPosition()
+        string Top()
         {
-            line.fontSize = Mathf.Max(12, Screen.height / 60);
+            string date = settings.showDate && World._ != null && DataUI._ != null && DataUI._.cityApproved ? Date(World._.totalMonths, World._.day) : "";
+            if (!settings.showPosition || Metropolis_Camera._ == null || Raycaster.mainCamera == null) return date;
             float turn = Mathf.Repeat(Raycaster.mainCamera.transform.eulerAngles.y, 360);
             string position = "facing " + Directions[Mathf.RoundToInt(turn / 45) % 8];
             if (Raycaster.targetTerrain != null) position = "x " + Mathf.RoundToInt(Raycaster.hit.point.x) + ", z " + Mathf.RoundToInt(Raycaster.hit.point.z) + ", " + position;
+            return date == "" ? position : date + "   |   " + position;
+        }
 
+        // The month since the start of the city and its day, the same numbers as in state.json
+        public static string Date(int month, int day) => "Month " + month + ", day " + day;
+
+        void DrawTop(string position)
+        {
+            line.fontSize = Mathf.Max(12, Screen.height / 60);
             Rect place = new Rect(0, Screen.height * 0.08f, Screen.width, line.fontSize * 2);
             line.normal.textColor = Color.black;
             GUI.Label(new Rect(place.x + 1, place.y + 1, place.width, place.height), position, line);

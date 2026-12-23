@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13 (2026-12-23)
+
+- **The mod now changes what happens when you load a city.** The game puts many people who are out shopping back on the road while it loads, which can jam a large city. The mod keeps their cars parked at the shop. The option "Prevent the jam after loading a city" turns this off. **Tested with one load of one large city:** 3,151 people were driving afterwards, against about 6,000 after an earlier load of the same save, and no roads were locked, against 24. See [loading a city](docs/SETUP.md#loading-a-city).
+- `state.json`: `shoppersKeptInside`, how many people this kept at their shop.
+- The month and day are shown at the top of the screen, next to the coordinates. The option "Show the month and day" turns this off. **Not confirmed on the screen yet.**
+- Best practices: narrow pieces in wide roads, traffic waves, university funding, bus depots and loading a city.
+
 ## 0.12 (2026-12-23)
 
 - Locked roads: `locked` in `state.json` marks a direction that is full while hardly a car gets through, because there is no room behind its crossing. The jam then probably starts further on. This has worked in the game.

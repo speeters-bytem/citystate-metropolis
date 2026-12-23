@@ -43,10 +43,11 @@ Any language that can read and write JSON files will do. `send` in [bridge.py](.
 | `Transit.cs` | Bus lines, through the game's line tool, stops that come back, and `rethink_trips` |
 | `Props.cs` | Trees, benches and other props |
 | `Junctions.cs` | Lights, signs and lanes |
+| `Loading.cs` | Keeps shoppers at their shop while a city loads |
 | `Services.cs` | Expanding and funding service buildings, and their monthly cost |
 | `Forecast.cs` | The effect of a tax change, the outlook for power, water and waste, the goals for stars, and water depths |
 | `Money.cs` | Game speed, the sovereign fund, the loan, and the pause before the money runs out |
-| `ScreenText.cs` | The line with coordinates and direction at the top of the screen, and the captions at the bottom |
+| `ScreenText.cs` | The line with the date, coordinates and direction at the top of the screen, and the captions at the bottom |
 | `bridge.py` | The client |
 | `keep_workshop_id.py` | Runs during an install: keeps the Workshop number of the installed mod |
 | `street.py` | Finds lots that would leave if their street lost its trees |
@@ -65,6 +66,7 @@ Building and changing roads, removing lots, and placing and removing props use `
 - **Bus lines** call private methods of the game's line tool. When one is missing, the command is refused with a message.
 - **Changing a road** and **saving** call private methods of the game's road tool and save window. When one is missing, the command is refused with a message.
 - **Expanding a service** calls a private method of the game's building window. When it is missing, the command is refused with a message.
+- **Loading a city** changes the cars of shoppers in the game's own traffic data. When that fails, the city loads as the game does it.
 - **Signals and lanes** set the same data as the game's own editors.
 - **Exports** read many of the game's own fields. If one is renamed, the mod must be built again, and perhaps changed.
 

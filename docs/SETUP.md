@@ -46,9 +46,19 @@ In the game: Mods > Installed > Options.
 | Pause when the money runs out | on | At the start of a month, pauses the game when the city loses money and the cash lasts less than three months. The reason is in `alarm` in `state.json`. It works even when "Accept commands" is off |
 | Warn before power, water or waste runs out | on | At the start of a month, shows a message when one of them is over its limit or soon will be. The warnings in the files stay |
 | Warn before a road jams | on | Shows a message when a road is jammed or close to it. The warnings in the files stay |
+| Prevent the jam after loading a city | on | See [loading a city](#loading-a-city) |
+| Show the month and day | on | Shows the date at the top of the screen, with the same numbers as `state.json` |
 | Show coordinates and direction | on | Shows the coordinates under the mouse, and the direction the camera faces, at the top of the screen |
 | Move the camera to the work | on | Off: `look_at` commands leave the camera alone |
 | Show what is being built and why | on | Shows the captions of `say` and `look_at` at the bottom of the screen |
+
+## Loading a city
+
+The game saves everyone who is out shopping as "at home". While it loads, it puts about two thirds of those with a car on the road at random places, also in the middle of crossings. In a large city that can cause a jam within a game month.
+
+With "Prevent the jam after loading a city" on, the mod parks those cars at their shop before the first car moves. Each stays there for a random part of a normal visit, so they do not all leave together. Everyone else's trip stays as the game loaded it, and the save file does not change. `shoppersKeptInside` in `state.json` tells how many people it kept inside.
+
+It has been tested with one load of one large city, so it may not prevent every jam. Turn the option off to load a city as the game does; that works from the next load.
 
 ## Update
 
@@ -77,7 +87,7 @@ The exchange folder and the options are in `ModSettings\353d434897df4684885a6370
 | "Nothing was sent. No new homes now" | The client found that the city is not ready. See [the check before new homes](CLIENT.md#the-check-before-new-homes) |
 | "This needs version 0.11 of the mod" | The installed mod is older than the scripts. Update the mod and restart the game |
 | `flowMin` and `flowMean` are `null` | No traffic is running yet |
-| A traffic jam soon after loading a save | Seen twice in one busy city: many more people were on the road at once, and it jammed within a game month. The cause is not known yet. Check `python bridge.py traffic` after loading, before you build |
+| A traffic jam soon after loading a save | Update to version 0.13 and check that "Prevent the jam after loading a city" is on. See [loading a city](#loading-a-city) |
 | The game pauses by itself at the start of a month | The city is running out of money. Read `alarm` in `state.json`, or turn off "Pause when the money runs out" |
 | The game no longer starts | Start it with the Steam launch option `--no-code-mods`, turn the mod off, then clear the option |
 
