@@ -2,10 +2,10 @@
 
 ## 0.12 (2026-12-23)
 
-- Locked roads: `locked` in `state.json` marks a direction that is full while hardly a car gets through, because there is no room behind its crossing. The jam then probably starts further on. **Not tested in the game yet.**
+- Locked roads: `locked` in `state.json` marks a direction that is full while hardly a car gets through, because there is no room behind its crossing. The jam then probably starts further on. This has worked in the game.
 - Locked roads have their own warning, and come first in `python bridge.py traffic`. Warnings about other full roads tell how many cars get through.
 - `python bridge.py traffic` also shows how many cars pass.
-- The number of lanes is right straight after a road change, also while the game is paused.
+- The number of lanes is right straight after a road change, also while the game is paused. **Not tested in the game yet.**
 - The game's log no longer shows "Script error (BridgeRunner): Start()". That message was harmless.
 - The guide says which traffic fields can be `null`.
 - Best practices: gridlock, widening roads, depots, small utilities and university funding.

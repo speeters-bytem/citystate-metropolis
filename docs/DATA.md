@@ -97,7 +97,7 @@ The load on `power`, `water` and `waste`. 1 is full capacity; above 1 is a short
 | `monthsLeft` | How long the capacity lasts at that growth. `null` when the use does not grow |
 | `warning` | A sentence when it is over its limit, or soon will be; otherwise `null` |
 
-`warnings` is the list of those sentences, followed by one for each of up to six roads that are jammed or close to it. When power or water is over its capacity, the game stops all new building.
+`warnings` is the list of those sentences, followed by one for each of up to six roads that are jammed or close to it. The road warnings start after a minute of driving, so there are none just after a city is loaded. When power or water is over its capacity, the game stops all new building.
 
 ### milestones
 
