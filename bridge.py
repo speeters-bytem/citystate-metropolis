@@ -243,13 +243,13 @@ def directions(state):
 def traffic(count=25):
     state = read("state.json")
     needs(state, (0, 11))
-    rows = sorted(directions(state), key=lambda row: (-(row[2]["blocked"] >= 0.25), -max(row[2]["load"] or 0, row[2]["queue"] / max(row[0]["length"], 1))))
-    print("Cars a minute, one way. Load: arriving against what the end of the road lets through; from 0.85 a jam is near. Blocked: how often the queue fills the road")
+    rows = sorted(directions(state), key=lambda row: (-bool(row[2].get("locked")), -(row[2]["blocked"] >= 0.25), -max(row[2]["load"] or 0, row[2]["queue"] / max(row[0]["length"], 1))))
+    print("Cars a minute, one way. Load: arriving against what the end of the road lets through; from 0.85 a jam is near. Blocked: how often the queue fills the road. LOCKED: full while hardly a car gets through, so the jam probably starts further on")
     for road, end, t in rows[:count]:
         load = "   ?" if t["load"] is None else f"{t['load']:4.2f}"
         limit = "  ?" if t["capacityPerMinute"] is None else f"{t['capacityPerMinute']:3.0f}"
-        print(f"road {road['index']:4} at {[round(v) for v in road['mid'][::2]]} to {[round(v) for v in end[::2]]}: load {load} ({t['arrivingPerMinute']:3.0f} of {limit}), {t['lanes']} lanes, {t['crossing']}, "
-              f"{t['cars']:.0f} cars, queue {t['queue']:.0f} of {road['length']:.0f} m, blocked {t['blocked']:.0%}, flow {road['flowMin']}")
+        print(f"road {road['index']:4} at {[round(v) for v in road['mid'][::2]]} to {[round(v) for v in end[::2]]}: load {load} ({t['arrivingPerMinute']:3.0f} arrive, {t['passingPerMinute']:3.0f} pass, {limit} can), {t['lanes']} lanes, {t['crossing']}, "
+              f"{t['cars']:.0f} cars, queue {t['queue']:.0f} of {road['length']:.0f} m, blocked {t['blocked']:.0%}, flow {'?' if road['flowMin'] is None else road['flowMin']}{', LOCKED' if t.get('locked') else ''}")
 
 
 def history(point=None, jam=0.3):

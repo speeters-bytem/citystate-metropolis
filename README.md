@@ -2,7 +2,7 @@
 
 A code mod for Citystate Metropolis that lets an outside program, such as Claude, read a running city and build in it. The mod and the program exchange JSON files in a folder on your own PC. The mod opens no network connection.
 
-This is an unofficial, player-made mod. Version 0.11 was built and used with game version Early Access v1.2.
+This is an unofficial, player-made mod. Version 0.12 was built and used with game version Early Access v1.2.
 
 ## What it can do
 

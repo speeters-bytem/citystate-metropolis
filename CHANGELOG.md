@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12 (2026-12-23)
+
+- Locked roads: `locked` in `state.json` marks a direction that is full while hardly a car gets through, because there is no room behind its crossing. The jam then probably starts further on. **Not tested in the game yet.**
+- Locked roads have their own warning, and come first in `python bridge.py traffic`. Warnings about other full roads tell how many cars get through.
+- `python bridge.py traffic` also shows how many cars pass.
+- The number of lanes is right straight after a road change, also while the game is paused.
+- The game's log no longer shows "Script error (BridgeRunner): Start()". That message was harmless.
+- The guide says which traffic fields can be `null`.
+- Best practices: gridlock, widening roads, depots, small utilities and university funding.
+
 ## 0.11 (2026-12-23)
 
 - `save_city` and `python bridge.py save` make a new save, and never write over another. `send` does this by itself before a plan that takes down five or more roads and buildings.

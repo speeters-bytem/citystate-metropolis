@@ -19,7 +19,7 @@ namespace ClaudeBridge
 {
     public class BridgeMod : SGCodeMod
     {
-        public const string Version = "0.11"; // As in mod.json. Scripts ask for it before they use what an older mod would misread
+        public const string Version = "0.12"; // As in mod.json. Scripts ask for it before they use what an older mod would misread
 
         [Serializable]
         public class Settings { public bool acceptCommands = true; public bool chargeBudget = true; public bool pauseWhenBroke = true; public bool showPosition = true; public bool followWork = true; public bool showCaptions = true; public bool warnUtilities = true; public bool warnTraffic = true; }
@@ -285,7 +285,7 @@ namespace ClaudeBridge
             {
                 case "add_road": AddRoad(command, data, out error); break;
                 case "change_road": ChangeRoad(command, data, out error); break;
-                case "save_city": error = null; Start(new SaveJob(command, data)); break;
+                case "save_city": error = null; Begin(new SaveJob(command, data)); break;
                 case "remove_road": RemoveRoad(command, data, out error); break;
                 case "move_junction": MoveJunction(command, out error); break;
                 case "set_road_curve": SetCurve(command, out error); break;
@@ -442,10 +442,10 @@ namespace ClaudeBridge
         void StartZoning(JObject command, Dictionary<string, object> data, bool row, out string error)
         {
             error = null;
-            Start(new ZoningJob(command, data, Point(command["at"], "at", null), row));
+            Begin(new ZoningJob(command, data, Point(command["at"], "at", null), row));
         }
 
-        void Start(Job started)
+        void Begin(Job started)
         {
             job = started;
             jobSteps = job.Run();
@@ -454,7 +454,7 @@ namespace ClaudeBridge
         void ChangeRoad(JObject command, Dictionary<string, object> data, out string error)
         {
             if (!FindRoad(command, out SGModEdit.Road road, out error)) return;
-            Start(new RoadChangeJob(command, data, road.spline, !mod.settings.chargeBudget || ((bool?)command["allowLoan"] ?? false)));
+            Begin(new RoadChangeJob(command, data, road.spline, !mod.settings.chargeBudget || ((bool?)command["allowLoan"] ?? false)));
         }
 
         // Null when the price is fine. The price of a demolition can be below zero: the game gives part of a road or service back

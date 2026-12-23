@@ -27,7 +27,7 @@ namespace ClaudeBridge
         const float PerGreenSecond = 0.70f, LongestGreen = 25, LightChange = 5, CarSpace = 6, FreeLane = 40, WarnLoad = 0.85f;
 
         // A warning by the queue, for ends without a known capacity. Estimates: the history file is there to test them against
-        const float QueueSoon = 0.5f, BlockedOften = 0.25f, Jammed = 0.3f;
+        const float QueueSoon = 0.5f, BlockedOften = 0.25f, Jammed = 0.3f, LockedOften = 0.5f, LockedPass = 0.25f;
         const int MostWarnings = 6;
 
         class Direction
@@ -40,6 +40,8 @@ namespace ClaudeBridge
             public string crossing;
             public float? Load => capacity > 0 ? arriving / capacity : null;
             public float Room => lanes * length / CarSpace;
+            // Full, and still hardly a car gets through: the light isn't what stops them, there is no room behind it
+            public bool Locked => blocked >= LockedOften && capacity > 0 && passing < LockedPass * capacity;
         }
         class Road { public string key; public Vector3 middle; public float length; public Direction[] to = { new Direction(), new Direction() }; } // 0: towards its start, 1: towards its end
         class Lights { public float?[] green; public int start = -1; } // Seconds of green per phase, as measured
@@ -123,13 +125,12 @@ namespace ClaudeBridge
                 road.middle = (start + 3 * curve[0].tangent2 + 3 * curve[1].tangent0 + end) / 8;
                 for (int side = 0; side < 2; side++)
                 {
-                    // Lanes arrive at nodes 5 to 9 at the start of a road, and at 10 to 14 at its end
                     Direction seen = new Direction { length = road.length };
                     for (int node = side == 0 ? 5 : 10; node < (side == 0 ? 10 : 15); node++)
                     {
                         int lane = index * NodesPerRoad + node;
                         while (next < cars.Count && cars[next].lane < lane) next++;
-                        if (lane >= nodes.Length || !nodes[lane].exists || nodes[lane].commute != 0 || !nodes[lane].Arrives) continue;
+                        if (!CarLane(lane)) continue;
                         int first = next;
                         while (next < cars.Count && cars[next].lane == lane) next++;
                         AddLane(seen, first, next);
@@ -232,15 +233,20 @@ namespace ClaudeBridge
         {
             if (!roads.TryGetValue(index, out Road road) || road.to[side].lanes == 0) return null;
             Direction to = road.to[side];
+            to.lanes = Lanes(index, side); // A road can have changed since the last look, or while the game is paused
             float extra = to.arriving - (to.capacity ?? float.MaxValue);
             return new
             {
-                to.lanes, to.crossing, to.carsNow, queueNow = Round(to.queueNow), cars = Round(to.cars), room = Round(to.Room), queue = Round(to.queue), blocked = Round(to.blocked), carLength = Round(to.carLength),
+                to.lanes, to.crossing, to.carsNow, queueNow = Round(to.queueNow), locked = to.Locked, cars = Round(to.cars), room = Round(to.Room), queue = Round(to.queue), blocked = Round(to.blocked), carLength = Round(to.carLength),
                 arrivingPerMinute = Round(to.arriving), passingPerMinute = Round(to.passing), capacityPerMinute = to.capacity == null ? (double?)null : Round(to.capacity.Value),
                 load = to.Load == null ? (double?)null : Round(to.Load.Value), secondsUntilBlocked = extra > 0 ? Round(60 * to.Room / extra) : (double?)null,
                 entered = to.entered, passed = to.passed, to.samples
             };
         }
+
+        // Lanes arrive at nodes 5 to 9 at the start of a road, and at 10 to 14 at its end
+        static bool CarLane(int lane) => lane < TrafficManager.allNodes.Length && TrafficManager.allNodes[lane].exists && TrafficManager.allNodes[lane].commute == 0 && TrafficManager.allNodes[lane].Arrives;
+        static int Lanes(int road, int side) => Enumerable.Range(road * NodesPerRoad + (side == 0 ? 5 : 10), 5).Count(CarLane);
 
         static double Round(float value) => Math.Round(value, 2);
 
@@ -301,11 +307,13 @@ namespace ClaudeBridge
                     int level = to.blocked >= BlockedOften ? 2 : load >= WarnLoad || queue >= QueueSoon ? 1 : 0;
                     if (level == 0) continue;
                     string text = "Road at [" + Mathf.RoundToInt(road.middle.x) + ", " + Mathf.RoundToInt(road.middle.z) + "] ";
-                    text += to.capacity == null ? "has " : "gets " + Percent(load) + " of the cars it can take, with ";
-                    text += "a queue of " + Mathf.RoundToInt(to.queue) + " of its " + Mathf.RoundToInt(road.length) + " m";
-                    if (level == 2) text += ". The queue fills it " + Percent(to.blocked) + " of the time and blocks the crossing behind it.";
-                    else text += flow < Jammed ? ". Traffic on it is jammed." : load > 1 ? ". The queue keeps growing." : ". It is close to a jam.";
-                    all.Add(new Alert { key = road.key, text = text, level = level, weight = level * 10 + Mathf.Max(load, queue) });
+                    string line = "a queue of " + Mathf.RoundToInt(to.queue) + " of its " + Mathf.RoundToInt(road.length) + " m";
+                    // Few cars reach a full road: how many get through tells more than how many arrive
+                    string through = to.capacity > 0 ? Percent(Mathf.Min(1, to.passing / to.capacity.Value)) + " of the cars it can take get through" : null;
+                    if (to.Locked) text += "is locked: full " + Percent(to.blocked) + " of the time, and only " + through + ". The jam probably starts further on.";
+                    else if (level == 2) text += "is full " + Percent(to.blocked) + " of the time and blocks the crossing behind it, with " + line + (through == null ? "." : ". " + through + ".");
+                    else text += (load >= WarnLoad ? "gets " + Percent(load) + " of the cars it can take, with " : "has ") + line + (flow < Jammed ? ". Traffic on it is jammed." : load > 1 ? ". The queue keeps growing." : ". It is close to a jam.");
+                    all.Add(new Alert { key = road.key, text = text, level = level, weight = level * 10 + (to.Locked ? 5 : 0) + Mathf.Max(load, queue) });
                 }
             }
             // The worst direction speaks for the road

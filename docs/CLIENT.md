@@ -14,7 +14,7 @@ Run it from the folder that holds `bridge.py` and `mod.json`, with a city loaded
 | `python bridge.py send plan.json --no-save` | The same, without the save before a big demolition |
 | `python bridge.py price plan.json` | What a plan would cost and take down, without doing any of it |
 | `python bridge.py save [NAME]` | Makes a new save of the city. It never writes over another |
-| `python bridge.py traffic` | The 25 busiest road directions: load, cars, queue, and what is at the end of the road |
+| `python bridge.py traffic` | The 25 busiest road directions, locked ones first: load, cars that arrive and pass, queue, and what is at the end of the road |
 | `python bridge.py history` | Every road that jammed, the first one on top |
 | `python bridge.py history X Z` | The figures month by month of the road nearest to that point |
 | `python bridge.py probe X0 Z0 X1 Z1 STEP` | Terrain heights on a grid, one row per z |

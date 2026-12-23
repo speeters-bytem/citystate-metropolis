@@ -223,7 +223,7 @@ Each branch has `road` (index), `from` (a point `[x, z]` in the direction of tha
 
 ### Traffic per direction
 
-`towardStart` and `towardEnd` are `null` for a direction without car lanes. One game month is 60 seconds of driving, so "per minute" is also per month. Averages cover about the last minute. The capacity, and so the load, is an estimate that has not been compared with real traffic yet. Just after a city is loaded, `arrivingPerMinute`, `load`, `capacityPerMinute` and `flowMin` can be `null` for some roads, so a script must allow for that.
+A script must expect `null`: `towardStart` and `towardEnd` are `null` for a direction without car lanes, and for every road until the game has run for a second. One game month is 60 seconds of driving, so "per minute" is also per month. Averages cover about the last minute. The capacity, and so the load, is an estimate that has not been compared with real traffic yet. The averages start at 0 when a city is loaded, and mean something after a minute of driving.
 
 | Field | Meaning |
 |---|---|
@@ -234,12 +234,13 @@ Each branch has `road` (index), `from` (a point `[x, z]` in the direction of tha
 | `arrivingPerMinute`, `passingPerMinute` | Cars that came onto the road, and that passed its end |
 | `entered`, `passed` | The same as counters since the city was loaded |
 | `capacityPerMinute` | How many cars the end lets through. `null` at stop and yield signs |
-| `load` | Arriving divided by capacity. From 0.85 a jam is near |
+| `load` | Arriving divided by capacity. From 0.85 a jam is near. `null` at stop and yield signs |
 | `queue`, `blocked` | Metres of standing cars, and the share of the time that they fill the whole road |
+| `locked` | `true` when it is full at least half of the time while less than a quarter of `capacityPerMinute` gets through. Look further along the road for the start of the jam. New in version 0.12; always `false` at stop and yield signs |
 | `secondsUntilBlocked` | How long an empty road takes to fill, when more cars arrive than get through. Otherwise `null` |
 | `samples` | How many times the mod looked. It judges a road from 60 |
 
-A jammed road lets few new cars in, so its `load` drops: look at `queue` and `blocked` then. The mod looks once a second, so it misses some cars on roads shorter than about 15 m.
+A jammed road lets few new cars in, so its `load` drops: look at `queue`, `blocked` and `locked` then. The mod looks once a second, so it misses some cars on roads shorter than about 15 m.
 
 ## Traffic history
 
