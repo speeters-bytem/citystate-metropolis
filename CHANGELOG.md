@@ -3,7 +3,7 @@
 ## 0.11 (2026-12-23)
 
 - `save_city` and `python bridge.py save` make a new save, and never write over another. `send` does this by itself before a plan that takes down five or more roads and buildings.
-- `change_road` gives a road another width or type and keeps its junctions and bus stops. With `quote` it reports the price and what would be demolished. **The quote works in the game. A real change is not tested yet.**
+- `change_road` gives a road another width or type and keeps its junctions and bus stops. With `quote` it reports the price and what would be demolished. This has worked in the game. **Widening a road with buildings in the way is not tested yet.**
 - `remove_road` and `remove_lot` take `quote` and `maxCost`, and are refused when they cost more than the city has. `python bridge.py price plan.json` asks for the price of a whole plan.
 - Bus stops come back when a removed road is built again in the same place. This has worked in the game.
 - `state.json`: cars, capacity, load and queue for each direction of each road. `python bridge.py traffic` lists the busiest roads, and `python bridge.py history` shows where a jam started. The counts and queues work in the game. **The capacity, and so the load, is an estimate that is not compared with real traffic yet.**

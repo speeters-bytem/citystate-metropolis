@@ -101,8 +101,8 @@ Gives a road another width or type while it stays where it is, as the game's own
 
 - A type of the same width takes down no buildings. A wider one usually does.
 - It is refused when another road or junction is in the way, or when buses stop on the road and the new type has no pavement.
-- According to the game's code, drivers keep their route when the new type has the same car lanes or more, such as 18 m style 1 to 24 m style 1. This has not been measured.
-- The quote works in the game. A real change has not been tested yet, so try it on one road first.
+- According to the game's code, drivers keep their route when the new type has the same car lanes or more, such as 18 m style 1 to 24 m style 1. In one test, about as many people were driving after the change as before.
+- It has worked in the game: seven road pieces were widened to three lanes each way, all bus stops stayed and no buildings were lost. Widening with `demolish`, where buildings are in the way, has not been tested yet, so try that on one road first.
 
 ### move_junction
 
