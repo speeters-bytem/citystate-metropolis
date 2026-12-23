@@ -77,6 +77,7 @@ The exchange folder and the options are in `ModSettings\353d434897df4684885a6370
 | "Nothing was sent. No new homes now" | The client found that the city is not ready. See [the check before new homes](CLIENT.md#the-check-before-new-homes) |
 | "This needs version 0.11 of the mod" | The installed mod is older than the scripts. Update the mod and restart the game |
 | `flowMin` and `flowMean` are `null` | No traffic is running yet |
+| A traffic jam soon after loading a save | Seen twice in one busy city: many more people were on the road at once, and it jammed within a game month. The cause is not known yet. Check `python bridge.py traffic` after loading, before you build |
 | The game pauses by itself at the start of a month | The city is running out of money. Read `alarm` in `state.json`, or turn off "Pause when the money runs out" |
 | The game no longer starts | Start it with the Steam launch option `--no-code-mods`, turn the mod off, then clear the option |
 

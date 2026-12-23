@@ -232,7 +232,7 @@ The game charges the price itself, so the option "Charge the city budget" does n
 
 ### set_funding
 
-Sets the funding slider of one service building. Cost and quality both follow it. `percent` is 0 to 100, or the range of the slider in your version of the game. Power, water and waste have no funding of their own. Not tested in the game yet.
+Sets the funding slider of one service building. Cost and quality both follow it. `percent` is 0 to 100, or the range of the slider in your version of the game. Power, water and waste have no funding of their own.
 
 ```json
 [{"type": "set_funding", "at": [1396.14, -447.27], "percent": 90}]

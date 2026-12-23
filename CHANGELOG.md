@@ -71,7 +71,7 @@
 
 ## 0.6 (2026-12-22)
 
-- Services: `expand_service` adds floors to a service building, and `set_funding` sets its funding slider. **`set_funding` is not tested in the game yet.**
+- Services: `expand_service` adds floors to a service building, and `set_funding` sets its funding slider. `set_funding` has worked in the game since.
 - `zone` reports the `jobs` and the `monthly` cost of a service, also with `quote`. **Not tested in the game yet.**
 - `add_road` takes `quote`.
 - `lots.json`: `capacity`, `monthlyCost` and `funding` per service building. `state.json`: `budget.wageIndex`.
