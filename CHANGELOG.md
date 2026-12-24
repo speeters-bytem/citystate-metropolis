@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.23 (2026-12-24)
+
+This also brings version 0.22, which was not published here on its own.
+
+**Ask by voice, and hear the answers**
+
+- Hold "Hold to talk" in the Ask Claude tab, or the key V, and ask your question. Your words appear in the text field. Check them and press Ask: voice never sends a question by itself, and never builds.
+- New answers can be read aloud, by a Windows voice for the language of the answer.
+- Both are off by default. Turn them on in the mod's options under "Voice", and start the helper `voice.ps1` yourself. The mod never starts a program.
+- The speech is handled on your own PC. English works with Windows itself. For other languages, and for fewer mistakes in English, you can add [Whisper](docs/VOICE.md#whisper): a free program of about 200 MB. An assistant can set it up for you after asking you first.
+- The new guide [Voice](docs/VOICE.md) tells how to start, how to choose another language or voice, and how to check and remove it.
+
+**For assistants and scripts**
+
+- `python guide.py answer` has `--language`, so that the right voice reads the answer.
+- New files: `voice.json`, `voice-heard.json` and `voice-ready.json`.
+
+**Best practices**
+
+- New findings about taller homes, starting a new neighbourhood, private schools, left turns at busy crossings, bus lines and free tickets.
+
+**What was tried in the game:** voice has worked for one player. In a test with 24 short questions spoken by computer voices, Whisper had every word right in 22.
+
+**Known problem:** the talk button is hidden while both voice options are off.
+
+**Not tried yet:** other languages than English and Dutch, and slower PCs. The parts of 0.20 and 0.21 that were not tried yet are still listed below.
+
 ## 0.21 (2026-12-24)
 
 **The window shows whether an AI is listening**

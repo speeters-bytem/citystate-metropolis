@@ -15,6 +15,7 @@
 | `diary-<city>.json` | the mod | Each game month. See [diary](#diary) |
 | `choices-<city>.json` | the mod | When the player chooses a plan or a goal. See [choices](#choices) |
 | `question.json`, `guide.json`, `plan-figures.json`, `guide-listening.json` | the mod and the client | For the guide window. See [how it works](HOW-IT-WORKS.md#the-guide-window) |
+| `voice.json`, `voice-heard.json`, `voice-ready.json` | the mod and `voice.ps1` | Only with voice on. See [voice files](HOW-IT-WORKS.md#voice-files) |
 
 Points are `[x, y, z]` in metres, where y is the height, unless this page says `[x, z]`.
 

@@ -1,7 +1,7 @@
 """Guidance mode: the AI advises, the player builds. Changes nothing in the city, except a plan whose button the player pressed.
 
   python guide.py wait                 wait for a question from the game, then print it with the state of the city
-  python guide.py answer "text" [--at X Z "label"]... [--step "the advice in one line"]
+  python guide.py answer "text" [--at X Z "label"]... [--step "the advice in one line"] [--language CODE]
                                        answer in the game, mark spots there, and remember the city for a later check
   python guide.py progress "text"      show in the game what you are doing now, while the player waits for the answer
   python guide.py plans FILE --try      what the game makes of your plans: price, traffic, the council. Only for you
@@ -450,10 +450,11 @@ def answer(arguments):
     parser.add_argument("text")
     parser.add_argument("--at", nargs=3, action="append", default=[], metavar=("X", "Z", "LABEL"))
     parser.add_argument("--step")
+    parser.add_argument("--language", metavar="CODE", help="the language of the text, such as nl: the voice that reads it aloud follows it")
     given = parser.parse_args(arguments)
     if cleared(): return
     question = json.loads(ASKED.read_text(encoding="utf-8")) if ASKED.exists() else {}
-    put({"replyTo": question.get("id"), "text": given.text, "marks": [{"at": [float(x), float(z)], "label": label} for x, z, label in given.at]})
+    put({"replyTo": question.get("id"), "text": given.text, "language": given.language, "marks": [{"at": [float(x), float(z)], "label": label} for x, z, label in given.at]})
     print("Sent to the game")
     if given.step: start(given.step)
 

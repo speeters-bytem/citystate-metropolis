@@ -54,6 +54,23 @@ In the game: Mods > Installed > Options.
 | Show coordinates and direction | on | Shows the coordinates under the mouse, and the direction the camera faces, at the top of the screen |
 | Move the camera to the work | on | Off: `look_at` commands leave the camera alone |
 | Show what is being built and why | on | Shows the captions of `say` and `look_at` at the bottom of the screen |
+| Voice: hold a button or key to ask by voice | off | Shows "Hold to talk" in the Ask Claude tab. The key is V; you can choose another one in the game under Settings > Input. See [voice](#voice) |
+| Voice: read new answers aloud | off | See [voice](#voice) |
+
+## Voice
+
+You can ask questions by voice and have the answers read aloud. It is optional, and off until you turn it on:
+
+1. Turn on one or both options under "Voice".
+2. Start the helper in PowerShell, in the folder of the scripts, and leave it open while you play:
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File voice.ps1
+   ```
+
+3. In the game, press G, open Ask Claude, hold "Hold to talk" or V, and ask in English.
+
+The helper is not part of the Workshop download: it comes with the scripts in this repository. [Voice](VOICE.md) tells how to use another language, choose the voice that reads the answers, and solve problems.
 
 ## Loading a city
 
@@ -97,6 +114,7 @@ The exchange folder and the options are in `ModSettings\353d434897df4684885a6370
 | The guide window says "No AI is listening now" | Start `python guide.py wait`. Your question is kept as long as the same city stays loaded. If an assistant is running, its `guide.py` may be older than 0.21 |
 | The talk keeps saying "Waiting for Claude to pick it up" | The mod is version 0.20, and no assistant is listening. Start `python guide.py wait` |
 | "Fair play is on, and the game has no button for ..." | The command is refused on purpose. You can turn fair play off in the options |
+| There is no "Hold to talk" button, or it says "Voice is off" | See [when voice doesn't work](VOICE.md#when-it-doesnt-work) |
 | `state.json` stays old on game version 2.0 | The mod is older than 0.15. Update it |
 | `flowMin` and `flowMean` are `null` | No traffic is running yet |
 | A traffic jam soon after loading a save | Update to version 0.13 and check that "Help prevent the jam after loading a city" is on. See [loading a city](#loading-a-city) |

@@ -19,20 +19,20 @@ namespace ClaudeBridge
 {
     public class BridgeMod : SGCodeMod
     {
-        public const string Version = "0.21"; // As in mod.json. Scripts ask for it before they use what an older mod would misread
+        public const string Version = "0.23"; // As in mod.json. Scripts ask for it before they use what an older mod would misread
 
         [Serializable]
-        public class Settings { public bool acceptCommands = true; public bool fairPlay = true; public bool lightMode = false; public bool chargeBudget = true; public bool pauseWhenBroke = true; public bool showPosition = true; public bool showDate = true; public bool followWork = true; public bool showCaptions = true; public bool warnUtilities = true; public bool warnTraffic = true; public bool calmLoad = true; public bool guide = true; }
+        public class Settings { public bool acceptCommands = true; public bool fairPlay = true; public bool lightMode = false; public bool chargeBudget = true; public bool pauseWhenBroke = true; public bool showPosition = true; public bool showDate = true; public bool followWork = true; public bool showCaptions = true; public bool warnUtilities = true; public bool warnTraffic = true; public bool calmLoad = true; public bool guide = true; public bool talk = false; public bool readAloud = false; }
 
         public Settings settings;
         public bool Charges => settings.chargeBudget || settings.fairPlay;
         BridgeRunner runner;
-        SGModKey guideKey;
+        SGModKey guideKey, talkKey;
 
         public override void OnLoad()
         {
             settings = SGModSettings.Load<Settings>(this);
-            try { guideKey = SGModAPI.RegisterKey(this, "guide", "Claude Bridge: ask the guide", KeyCode.G); }
+            try { guideKey = SGModAPI.RegisterKey(this, "guide", "Claude Bridge: ask the guide", KeyCode.G); talkKey = SGModAPI.RegisterKey(this, "talk", "Claude Bridge: hold to talk", KeyCode.V); }
             catch (Exception exception) { LogError("The guide window is off, the rest works: " + exception); }
             try { Guide.LetWheelThrough(Harmony); }
             catch (Exception exception) { LogError("No zooming with the mouse over the guide window, the rest works: " + exception); }
@@ -65,7 +65,7 @@ namespace ClaudeBridge
             runner = new GameObject("Claude Bridge").AddComponent<BridgeRunner>();
             runner.gameObject.AddComponent<ScreenText>().settings = settings;
             runner.Init(this, Path.Combine(SettingsFolder, "bridge"));
-            if (guideKey != null) runner.gameObject.AddComponent<Guide>().Init(this, runner, guideKey);
+            if (guideKey != null && talkKey != null) runner.gameObject.AddComponent<Guide>().Init(this, runner, guideKey, talkKey);
         }
 
         public override void OnCityReady(bool loadedFromSave)
@@ -101,6 +101,10 @@ namespace ClaudeBridge
             ui.AddToggle("Show coordinates and direction", settings.showPosition, on => { settings.showPosition = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Move the camera to the work", settings.followWork, on => { settings.followWork = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Show what is being built and why", settings.showCaptions, on => { settings.showCaptions = on; SGModSettings.Save(this, settings); });
+            ui.AddHeader("Voice");
+            ui.AddText("Works on your PC, without the internet. It needs a helper that you start yourself: voice.ps1, with the scripts on the GitHub page. Windows understands English by itself; other languages need a free extra. docs/VOICE.md there tells how.");
+            ui.AddToggle("Hold a button or key to ask by voice", settings.talk, on => { settings.talk = on; SGModSettings.Save(this, settings); });
+            ui.AddToggle("Read new answers aloud", settings.readAloud, on => { settings.readAloud = on; SGModSettings.Save(this, settings); });
         }
     }
 

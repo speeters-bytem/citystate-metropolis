@@ -67,6 +67,18 @@ With `progressFor` instead of `replyTo`, the text is shown as what the assistant
 
 `id` must be new for every answer. The mod shows at most 2,000 characters and 8 marks. `guide.py answer` does all this for you.
 
+## Voice files
+
+The mod and `voice.ps1` talk through three files in the exchange folder:
+
+| File | Written by | Contents |
+|---|---|---|
+| `voice.json` | the mod | `listen`: an id while the player holds the button or key, else `null`. `say`: the `id`, `text` and `language` of an answer to read aloud, or `null` |
+| `voice-heard.json` | `voice.ps1` | `id` of the press, `state` (`starting`, `listening`, `working`, `done` or `error`), `text`, `language` and `error` |
+| `voice-ready.json` | `voice.ps1`, every 2 seconds | Whether it can listen (`ears`) and read aloud (`voice`), whether it is `reading` now, and what is missing (`deaf`, `note`) |
+
+The microphone closes when the mod stops writing `voice.json`, when the player lets go, and after 30 seconds.
+
 ## Fair play
 
 On by default since version 0.20. The option "Fair play" turns it off.
@@ -97,6 +109,7 @@ Since version 0.21 the same goes for the funding of services: the city pays the 
 | `Choices.cs` | The plans and the goal the player chose, and what came of them |
 | `Year.cs`, `Diary.cs` | The yearly report, and what happened in the city month by month |
 | `Listener.cs` | Whether an assistant is listening |
+| `GuideVoice.cs`, `Speech.cs` | Voice in the guide window |
 | `Summary.cs` | The short summary for other AI chats and light mode |
 | `FairPlay.cs` | Fair play |
 | `Tips.cs`, `Details.cs`, `TipFacts.cs` | The tips on the overview, their details, and the numbers behind them |
@@ -116,6 +129,7 @@ Since version 0.21 the same goes for the funding of services: the city pays the 
 | `homes_guard.py` | The check that `bridge.py` runs before it sends new homes |
 | `roadwatch.py` | Keeps a log of the traffic flow and warns about roads that slow down |
 | `guide.py` | Guidance mode: waits for questions from the game and answers them |
+| `voice.ps1` | The voice helper: listens and reads aloud. The player starts it |
 | `mod.json` | The mod's name, version and id. The id also names the exchange folder, so do not change it |
 | `ClaudeBridge.csproj` | Build and install |
 

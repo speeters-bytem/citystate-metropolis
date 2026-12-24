@@ -39,6 +39,19 @@ On the Plans tab the player says what they want (kind `plan`). **Here** is where
 
 **Designing in the player's own words** uses the same cards. `python guide.py along X Z` lists what stands along a street, and the free places beside it for trees or benches. `python guide.py copy X Z` prints an `edit_lot` step that gives a plot the layout of "Like there", also when it has another size; the outer borders of a plot can't change. Say it when people or jobs have to go. After the player pressed "Put it back" (kind `undo`), run `python guide.py undo`.
 
+## Voice (since version 0.23)
+
+The player can hold a button or a key to ask, and hear new answers. Both are off until they turn them on in the mod's options, under "Voice". Listening and reading aloud happen on the PC and send nothing online. [docs/VOICE.md](docs/VOICE.md) has the steps for the player and for you.
+
+1. The player starts the helper in a terminal, and leaves it open while playing: `powershell -ExecutionPolicy Bypass -File voice.ps1`. That setting counts for this one start. When Windows still refuses, an administrator has blocked scripts: leave it so, and play without voice. Start it for them only when they ask for voice.
+2. Windows listens in English by itself. **For another language, or fewer mistakes, offer Whisper**: a free program of 200 MB with its language model. Ask first, then follow [Whisper](docs/VOICE.md#whisper): it has the download with checksums, a check without the microphone, and how to remove it. Never take it from another place. The rest of the mod doesn't need it.
+3. On Ask Claude they hold "Hold to talk", or V while the window is open, wait for "Listening", and ask. The microphone is only on while they hold it. The text lands in the Ask field; they correct it and press Ask. Voice never sends a question and never builds.
+4. New answers are read aloud, up to about 600 characters. Places are said as "the marked spot" in English, Dutch, French, German and Spanish. "Stop reading", "Clear" and closing the window stop the voice.
+5. **Answer in the language of the question, and say which one with `--language`**, such as `--language nl`: the voice follows it. Without it the helper takes the language of the last spoken question.
+6. When Windows has no voice for a language, the window says so. [The voice that reads the answers](docs/VOICE.md#the-voice-that-reads-the-answers) tells how to add one, choose one (`-Voice`) and check it (`-List`, `-Say`).
+
+Keep answers short: about 80 words is half a minute of listening, and the step to take must not come after 600 characters. What they asked by voice can have misheard words: ask when a word makes no sense.
+
 ## Light mode and other AI chats
 
 With "Light mode" on in the mod's options, `wait` prints the question with a summary of under 4,000 characters instead of the full look. Then answer from that alone: no other files, no other commands than `progress` (once is enough) and `answer`. It is for an AI with a small allowance, and it suits questions, tips and comparing plans, not designing a whole neighbourhood.
@@ -51,7 +64,7 @@ The player presses G (it can be changed in Settings > Input) and asks in the win
 
 1. `python guide.py wait` in the background: it ends when the player asks something, and prints the question with the state of the city. After "Done" it also prints what changed since the last step.
 2. **Keep showing what you are doing until the answer is there.** The player looks at the chat and must see that something happens all the time. `wait` sends the first line by itself. Before every next step, and at least every 10 to 15 seconds, run `python guide.py progress "..."` with what you do now, in a few plain words about the city: "Looking at the queue at x 1700, z -185", "Comparing two places for a school". No commands, file names or guesses at the answer. Do it in the same call as the step itself, so that it costs no time.
-3. Answer with `python guide.py answer "text" --at X Z "label" --step "the step in one line"`. `--at` marks a spot on the ground, at most 8. `--step` remembers the city for the check; leave it out when the answer is no step. Keep the text under about 80 words: the player reads it while playing.
+3. Answer with `python guide.py answer "text" --at X Z "label" --step "the step in one line" --language CODE`. `--at` marks a spot on the ground, at most 8. `--step` remembers the city for the check; leave it out when the answer is no step. Keep the text under about 80 words: the player reads it while playing.
 4. Start `wait` again at once. Without it nobody hears the player, and the window says so. It also stops when the session that runs it ends: start it again in the next session, and tell the player when you stop listening. A question asked in between is still picked up, as long as the same city stays loaded.
 5. "Clear" empties the talk and takes the marks away. A question that is still open is dropped: `progress` and `answer` then say that nobody waits for it, and show nothing. Stop working on it and start `wait` again. After a clear, don't refer to earlier answers: the player no longer sees them.
 6. When a step should have worked after some months, look again and say honestly whether it did.

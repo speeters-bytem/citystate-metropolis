@@ -113,6 +113,15 @@ If it does not answer, look for `[Code Mod: Claude Bridge] Loaded.` in the game'
 Select-String -Path "$env:USERPROFILE\AppData\LocalLow\Andy Sztark\Citystate Metropolis\Player.log" -Pattern 'Claude Bridge' | Select-Object -Last 10
 ```
 
+### Optional: voice
+
+The player can ask by voice in the guide window, and hear your answers. Only set this up when they want it: the rest of the mod does not need it. Follow [Voice](docs/VOICE.md):
+
+1. The player turns on the options under "Voice" (Mods > Installed > Options).
+2. The player starts `voice.ps1` in a terminal and leaves it open. English works right away.
+3. For another language, or fewer mistakes, offer [Whisper](docs/VOICE.md#whisper). **Ask before you download it**: it is about 200 MB, from GitHub and Hugging Face. Use only the download with checksums in that guide.
+4. For answers in another language, the PC needs a [Windows voice](docs/VOICE.md#the-voice-that-reads-the-answers) for it. Give the language with each answer: `python guide.py answer "text" --language nl`.
+
 ## 3. Read the city
 
 | Command | Use it for |
@@ -185,6 +194,7 @@ Ask the player to save and close the game, then run `git pull`, set `$game` agai
 | Guide | Contents |
 |---|---|
 | [Guidance mode](GUIDE.md) | Advising while the player builds, plans, and light mode |
+| [Voice](docs/VOICE.md) | Asking by voice, Whisper, and choosing a voice |
 | [Setup](docs/SETUP.md) | Options, removing the mod, troubleshooting |
 | [Client](docs/CLIENT.md) | Every client command and the format of a plan |
 | [Commands](docs/COMMANDS.md) | Every command with an example |

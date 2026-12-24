@@ -90,7 +90,7 @@ The exit code is 0 when every command was done. It is 1 when something was refus
 | Command | What it does |
 |---|---|
 | `python guide.py wait` | Waits until the player asks something in the game, then prints the question and the state of the city |
-| `python guide.py answer "text"` | Answers in the game. Add `--at X Z "label"` to mark a spot, up to 8 times, and `--step "the advice in one line"` to remember the city for a later check |
+| `python guide.py answer "text"` | Answers in the game. Add `--at X Z "label"` to mark a spot, up to 8 times, and `--step "the advice in one line"` to remember the city for a later check. `--language nl` tells which voice must read it aloud |
 | `python guide.py progress "text"` | Shows in the game what you are doing, while the player waits. `wait` sends the first line itself |
 | `python guide.py plans FILE --try` | Lets the mod work out the plans in `FILE`: price, traffic, and what the council says. The player sees nothing |
 | `python guide.py plans FILE "text"` | Shows those plans to the player as cards |

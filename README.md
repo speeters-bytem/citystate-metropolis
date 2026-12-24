@@ -2,9 +2,9 @@
 
 Build your city together with an AI assistant. Claude Bridge is a code mod for Citystate Metropolis that lets an outside program, such as Claude, read a running city and build in it. The mod and the program exchange JSON files in a folder on your own PC. The mod opens no network connection.
 
-There are two ways to use it. The program can build for you, or it can [guide you](GUIDE.md): you ask for advice in a window in the game, and build yourself. That window also has eight tips about your city, with details and charts, and a yearly report. Those need no AI.
+There are two ways to use it. The program can build for you, or it can [guide you](GUIDE.md): you ask for advice in a window in the game, by typing or [by voice](docs/VOICE.md), and build yourself. That window also has eight tips about your city, with details and charts, and a yearly report. Those need no AI.
 
-This is an unofficial, player-made mod. Version 0.21 **needs game version 2.0 or later**. Several new parts have not really been tried in a city yet: the [changelog](CHANGELOG.md) lists them.
+This is an unofficial, player-made mod. Version 0.23 **needs game version 2.0 or later**. Several new parts have not really been tried in a city yet: the [changelog](CHANGELOG.md) lists them.
 
 ## What it can do
 
@@ -86,6 +86,7 @@ Without `"quote": true`, the same command builds the lot and charges the city. T
 | [Guide for AI assistants](AGENTS.md) | Installing, testing the connection, reading the city and building, step by step for any AI |
 | [Which AI can you use?](docs/AI-PLANS.md) | Free and paid plans of Claude, ChatGPT and Gemini, and how much the mod uses |
 | [Guidance mode](GUIDE.md) | How an AI assistant advises while the player builds |
+| [Voice](docs/VOICE.md) | Asking by voice and hearing the answers, other languages, and choosing a voice |
 | [Setup](docs/SETUP.md) | Requirements, installing, options, updating, removing, troubleshooting |
 | [Client](docs/CLIENT.md) | Every `bridge.py` command, plan files, exit codes, and the scripts for finding problems and checking traffic |
 | [Commands](docs/COMMANDS.md) | Every building command with its fields, an example and what it returns |

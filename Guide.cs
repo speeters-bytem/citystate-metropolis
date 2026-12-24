@@ -67,8 +67,9 @@ namespace ClaudeBridge
         int tipsDay = -1, tipsMonth = -1;
         static Guide open;                  // The guide while its window is on the screen
 
-        public void Init(BridgeMod mod, BridgeRunner runner, SGModKey key)
+        public void Init(BridgeMod mod, BridgeRunner runner, SGModKey key, SGModKey talkKey)
         {
+            this.talkKey = talkKey;
             this.mod = mod;
             this.runner = runner;
             this.key = key;
@@ -90,8 +91,9 @@ namespace ClaudeBridge
                     Open();
                     Draw();
                 }
-                if (Time.unscaledTime >= nextPoll) { nextPoll = Time.unscaledTime + PollSeconds; if (open == this) FitScreen(); Read(); listener = Listener.Read(runner.folder, steps.Count > 0 || unanswered.Count > (waitingFor == null ? 0 : 1)) ?? listener; if (waitingFor != null && WorkText() != workShown) ShowWork(); ShowStatus(); }
+                if (Time.unscaledTime >= nextPoll) { nextPoll = Time.unscaledTime + PollSeconds; if (open == this) FitScreen(); LookForHelper(); Read(); answersKnown = true; listener = Listener.Read(runner.folder, steps.Count > 0 || unanswered.Count > (waitingFor == null ? 0 : 1)) ?? listener; if (waitingFor != null && WorkText() != workShown) ShowWork(); ShowStatus(); }
                 WorkOnPlans();
+                WorkOnVoice();
                 if (open == this && page == Page.Overview && Time.unscaledTime >= nextTips) { if (detailed == null) ShowTips(false); else ShowDetails(false); }
                 if (open == this && page == Page.Year && yearMonth != World._.totalMonths) ShowYear();
                 // The list knows its new height one frame after a row was added
@@ -180,6 +182,7 @@ namespace ClaudeBridge
             });
             input.characterLimit = 500;
             Told(kit.CreateButton(content, "Ask", Inner - 200, 384, 200, 56, AskTyped), "Send the question you typed. Enter does the same");
+            MakeTalkButton(content);
             Told(kit.CreateButton(content, "What should I do next?", 0, 448, half, 56, () => Ask("next", "What should I do next?")), "Ask the AI for the best next step for the whole city");
             Told(kit.CreateButton(content, "What should I do here?", half + 16, 448, half, 56, () =>
             {
@@ -387,6 +390,8 @@ namespace ClaudeBridge
         void Closed()
         {
             if (open == this) open = null;
+            DropTalk();
+            Quiet();
             DropCharts();
             DropPlotMaps();
             spot = there = null;
@@ -481,7 +486,7 @@ namespace ClaudeBridge
             tabs[(int)Page.Plans].GetComponentInChildren<TextMeshProUGUI>(true).text = newPlans ? "Plans (new)" : "Plans";
             clear.interactable = talk.Count > 0 || marks.Count > 0 || plans.Count > 0;
             string waiting = Listener.Status(listener, waitingFor == null ? (double?)null : Time.unscaledTime - askedAt, Time.unscaledTime - heardAt, steps.Count > 0);
-            status.text = Place("Here", spot) + waiting;
+            status.text = VoiceStatus() ?? Place("Here", spot) + waiting;
             ShowPlanStatus(waiting);
         }
 
@@ -600,6 +605,7 @@ namespace ClaudeBridge
             labels.Clear();
             steps.Clear();
             cleared.UnionWith(unanswered);
+            Quiet();
             unanswered.Clear();
             waitingFor = null;
             unread = false;
@@ -660,6 +666,7 @@ namespace ClaudeBridge
             Draw();
             if (text == "") return;
             Say("Claude", text);
+            if (!(answer["plans"] is JArray)) ReadAloud(id, text, (string)answer["language"]);
             if (open != this || page != Page.Ask) unread = !(answer["plans"] is JArray); // The plans have their own tab
         }
 
@@ -688,6 +695,8 @@ namespace ClaudeBridge
         void OnDestroy()
         {
             if (open == this) open = null;
+            DropTalk();
+            Quiet();
             DropCharts();
             DropPlotMaps();
             drawing?.Dispose();
