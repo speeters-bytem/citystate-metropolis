@@ -35,19 +35,27 @@ namespace ClaudeBridge
         public double before, after, low, high; // Its load: cars arriving against what it can take
         public bool cutOff;                 // Some trips have no way any more
         public double fullest;              // The fullest road that gets more cars
+
+        // At least as wide as earlier estimates were wrong
+        public void Widen(double miss)
+        {
+            if (at == null) return;
+            low = Math.Max(0, Math.Min(low, after - miss));
+            high = Math.Max(high, after + miss);
+        }
     }
 
     // The roads as a net, with one edge for each direction. Real trips of people are sent along the quickest way, with the plan and without it
     public class RoadNet
     {
-        public class Edge { public int from, to; public float length, capacity, arriving; public string key, old; public float[] at; public int lanes; } // old: the edge of today that it was, null for a new road
+        public class Edge { public int from, to; public float length, capacity, arriving; public string key, old; public float[] at; public int lanes; public string control; } // control: Stop, Yield or Roundabout when others decide what gets through. old: the edge of today that it was, null for a new road
         public class Trip { public int from, to; public float weight = 1; }
 
         const float Speed = 12, Crossing = 5;  // m/s and seconds: only the comparison of ways matters
         public List<Edge> edges = new List<Edge>();
         public List<float[]> nodes = new List<float[]>();
 
-        public RoadNet Copy() => new RoadNet { nodes = new List<float[]>(nodes), edges = edges.Select(one => new Edge { from = one.from, to = one.to, length = one.length, capacity = one.capacity, arriving = one.arriving, key = one.key, old = one.old, at = one.at, lanes = one.lanes }).ToList() };
+        public RoadNet Copy() => new RoadNet { nodes = new List<float[]>(nodes), edges = edges.Select(one => new Edge { from = one.from, to = one.to, length = one.length, capacity = one.capacity, arriving = one.arriving, key = one.key, old = one.old, at = one.at, lanes = one.lanes, control = one.control }).ToList() };
 
         static float Seconds(Edge edge)
         {
@@ -116,6 +124,31 @@ namespace ClaudeBridge
             }
             return node;
         }
+
+        // What gets through at a sign or a roundabout: drivers wait for a gap between the others. The usual formula of road engineers. Its times, and that about half of the others
+        // cross their way, were set by 59 signs in a running city: most had hardly a queue, so it is rough close to full
+        public static float Gap(string control, int lanes, double others, float freeLane)
+        {
+            double wait = control == "Stop" ? 5 : control == "Yield" ? 4.5 : 4.2, follow = control == "Stop" ? 2.7 : 2.5, flow = others / 60;
+            double lane = flow < 1e-4 ? 60 / follow : 60 * flow * Math.Exp(-flow * wait) / (1 - Math.Exp(-flow * follow));
+            return (float)(lanes * Math.Max(2, Math.Min(freeLane, lane)));
+        }
+
+        // After the roads and signs of a crossing are known
+        public void Signs(int node, float freeLane)
+        {
+            List<Edge> here = edges.Where(edge => edge.to == node).ToList();
+            foreach (Edge edge in here.Where(edge => edge.control != null))
+                edge.capacity = Gap(edge.control, edge.lanes, edge.control == "Roundabout" ? here.Where(other => other != edge).Sum(other => (double)other.arriving) / 2 : here.Where(other => other.control == null).Sum(other => (double)other.arriving) / 2, freeLane);
+        }
+
+        // How full the busiest direction of the road in this place is, and all roads together
+        public double? LoadAt(float[] at)
+        {
+            List<Edge> here = edges.Where(edge => edge.capacity > 0 && Math.Abs(edge.at[0] - at[0]) < 3 && Math.Abs(edge.at[1] - at[1]) < 3).ToList();
+            return here.Count == 0 ? (double?)null : here.Max(edge => edge.arriving / (double)edge.capacity);
+        }
+        public double Load { get { double room = edges.Sum(edge => (double)edge.capacity); return room <= 0 ? 0 : edges.Sum(edge => (double)edge.arriving) / room; } }
 
         static float Apart(float[] a, float[] b) => (float)Math.Sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]));
 
@@ -194,6 +227,49 @@ namespace ClaudeBridge
         }
 
         static double Stress(double arriving, double capacity) => Math.Max(0, arriving - Full * capacity);
+    }
+
+    // A bus line that isn't there yet, by the game's own rules for who takes the bus
+    public class BusLoop
+    {
+        const float Walk = 1.3f, Ride = 12; // m/s, as TrafficNetwork.PathfindByBus
+        readonly float[][] stops;
+        readonly float[] along;             // Metres from the first stop
+        readonly float length, wait;
+
+        public BusLoop(float[][] stops, float length, float wait)
+        {
+            this.stops = stops;
+            this.wait = wait;
+            along = new float[stops.Length];
+            float Leg(int i) { float[] a = stops[i], b = stops[(i + 1) % stops.Length]; return (float)Math.Sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1])); }
+            float straight = Math.Max(1, Enumerable.Range(0, stops.Length).Sum(Leg)), longer = Math.Max(1, length / straight);
+            for (int i = 1; i < stops.Length; i++) along[i] = along[i - 1] + Leg(i - 1) * longer;
+            this.length = straight * longer;
+        }
+
+        // Seconds from door to door with the best pair of stops; null when there is none within reach
+        public float? Seconds(float[] home, float[] work, float reach)
+        {
+            float? best = null;
+            float Far(float[] a, float[] b) => Math.Abs(a[0] - b[0]) + Math.Abs(a[1] - b[1]);
+            for (int i = 0; i < stops.Length; i++)
+            {
+                float there = Far(stops[i], home);
+                if (there > reach) continue;
+                for (int j = 0; j < stops.Length; j++)
+                {
+                    float from = Far(stops[j], work), ride = along[j] - along[i];
+                    if (j == i || from > reach) continue;
+                    float all = (there + from) / Walk + wait + (ride < 0 ? ride + length : ride) / Ride;
+                    if (best == null || all < best) best = all;
+                }
+            }
+            return best;
+        }
+
+        // luck: the game's three fixed numbers of a household, from 0 to 1. drive: seconds by car with finding a place to park
+        public static bool Takes(float seconds, float drive, int wealth, float willing, float open, float patience) => willing >= 0.1f && open < (wealth > 2 ? 0.6f : 0.9f) && seconds < drive * (4 - 2.5f * patience);
     }
 
     // ---------------------------------------------------------------- The council

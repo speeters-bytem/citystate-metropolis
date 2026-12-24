@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.21 (2026-12-24)
+
+**The window shows whether an AI is listening**
+
+- The guide window says when an assistant is listening, when it is busy and when it last gave a sign, and when nobody is. A question that nobody has read is kept for the next assistant that starts listening. Needs the newest `guide.py`.
+- "Copy for another AI" copies the question that is still open when nothing new is typed.
+
+**Better traffic estimates in plans**
+
+- The estimate now counts traffic lights, signs, roundabouts, and the drivers who would take a new bus line. It still leaves out free tickets and lanes at crossings; the card says so.
+- A year after a plan is built, the mod compares the estimate with the real traffic, and the card says how far off it was. From three checked plans on, the range on new cards is at least that wide.
+- The estimate stays rough. The figures for signs come from 59 signs in one city, most of them without a queue, and the bus passengers were not compared with a real bus line.
+
+**Fair play also covers the funding of services**
+
+- The city pays the average funding of the month. The game charges a whole month at the last setting, so funding that was lowered just before payday made a month cheaper. Changing how a private school is paid is not covered.
+
+**What was tried in the game:** the mod loads with a city without errors, trial plans with lights, a roundabout and a bus line get a price and a traffic estimate, and the sign that an assistant is listening arrives.
+
+**Not tried in the game yet:** how the new texts look on the screen, a settlement of service funding on payday, and an estimate checked after a year. The parts of 0.20 that were not tried yet are still listed below.
+
+**Now confirmed in the game, on 2.0**
+
+- `edit_lot` with only a higher floor limit: ten finished blocks of homes grew from 1,386 to 2,310 residents, and nothing was demolished. Painting a new layout has not been tried yet.
+
 ## 0.20 (2026-12-24)
 
 **Fair play, on by default**
@@ -23,7 +48,7 @@
 
 **Not tried in the game yet:** the plan cards on the screen, "Let Claude build it", changing a finished plot, "Put it back", and the result of a plan after 12 months.
 
-**Known problem:** when no assistant is listening, the talk only says "Waiting for Claude to pick it up". Check that `python guide.py wait` is running.
+**Known problem, fixed in 0.21:** when no assistant is listening, the talk only says "Waiting for Claude to pick it up". Check that `python guide.py wait` is running.
 
 **Files and scripts**
 
@@ -100,7 +125,7 @@
 - Reading the city, saving and the sovereign fund have worked on 2.0. Earlier versions of the mod cannot export a city there.
 - `set_roundabout` turns a junction into a roundabout, or a dead end into a turning circle. One roundabout has been built in the game, in place of traffic lights. **One with buildings in the way is not tested yet.**
 - `set_land_tax`, with a forecast. `set_tickets` makes bus lines free. `set_school` sets how a private school is paid. `zone` takes `PrivateElementary` and `PrivateHighSchool`. Bus streets have `busStreet` in `roadStyles`. **Not really carried out in the game yet:** asking for the price or effect works for `set_land_tax` and zoning a private school. `set_school` and building a bus street have not been tried at all.
-- `edit_lot` changes the building, parking, height limit, classes or colour of a finished lot while its building stays, and `inspect_lot` shows its layout. **`edit_lot` has only been tried with `quote`.**
+- `edit_lot` changes the building, parking, height limit, classes or colour of a finished lot while its building stays, and `inspect_lot` shows its layout. **At the time, `edit_lot` had only been tried with `quote`.**
 - `add_park`, `add_plaza`, `add_pond` and `add_trees`, and a command to remove each. **None of these has really been carried out yet.** Prices worked for parks, plazas and trees. A pond has only been refused, on a slope.
 - Zoning new offices has worked on 2.0. `change_road` worked on 1.2. **On 2.0 only its price has been tried.**
 - `state.json`: `greenery`, `landTax` and `landTaxIncome`, `tickets` and `freeTickets` per bus line, `roundabout` per junction, `busStreet` per road style and `parkKind` per prop. `lots.json`: `schoolMode`, `tiles`, `landTax` and `landTaxPoints`.

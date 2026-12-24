@@ -4,7 +4,7 @@ Build your city together with an AI assistant. Claude Bridge is a code mod for C
 
 There are two ways to use it. The program can build for you, or it can [guide you](GUIDE.md): you ask for advice in a window in the game, and build yourself. That window also has eight tips about your city, with details and charts, and a yearly report. Those need no AI.
 
-This is an unofficial, player-made mod. Version 0.20 **needs game version 2.0 or later**. Several new parts have not really been tried in a city yet: the [changelog](CHANGELOG.md) lists them.
+This is an unofficial, player-made mod. Version 0.21 **needs game version 2.0 or later**. Several new parts have not really been tried in a city yet: the [changelog](CHANGELOG.md) lists them.
 
 ## What it can do
 
@@ -97,7 +97,7 @@ Without `"quote": true`, the same command builds the lot and charges the city. T
 ## Safety
 
 - **Any program that runs under your Windows account can send commands**, because the bridge is an ordinary folder. Turn off "Accept commands" in the mod's options to refuse all commands. The mod then only exports the city, and still pauses it when the money runs out.
-- **Fair play is on by default.** The mod refuses what the game has no button for, always charges for building, and pays the city the average tax rate of the month. See [fair play](docs/HOW-IT-WORKS.md#fair-play).
+- **Fair play is on by default.** The mod refuses what the game has no button for, always charges for building, and counts taxes and service funding as the average of the month. See [fair play](docs/HOW-IT-WORKS.md#fair-play).
 - **The bridge does not borrow by accident.** A lot, road, bus line, park or expansion that costs more than the balance is refused, unless the command has `"allowLoan": true`.
 - **The game pauses before the money runs out.** At the start of a month, the mod pauses the game when the city loses money and the cash lasts less than three months. You can turn this off in the options.
 - **The client saves before a big demolition.** `bridge.py send` makes a new save when a plan takes down five or more roads and buildings, at most once per game month. You can also ask for one with `python bridge.py save`.

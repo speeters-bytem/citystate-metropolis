@@ -250,13 +250,10 @@ namespace ClaudeBridge
 
         public const float NewRoadLane = 14.5f;             // Cars a minute per lane at lights with one other busy phase: Capacity(1, 25, {25}) rounded down
         public const float FreePerLane = FreeLane;
+        public static float AtLights(int lanes, int phases) => Capacity(lanes, LongestGreen, Enumerable.Repeat(LongestGreen, Math.Max(0, phases - 1)));
 
-        // How full the busiest direction of a road is; null when there is no such road any more
-        public static double? LoadAt(float[] middle)
-        {
-            Road road = roads.Values.FirstOrDefault(one => Math.Abs(one.middle.x - middle[0]) < 3 && Math.Abs(one.middle.z - middle[1]) < 3);
-            return road?.to.Where(to => to.lanes > 0).Select(to => (double?)(to.arriving / (to.capacity ?? to.lanes * NewRoadLane))).Max();
-        }
+        // Whether the cars were counted long enough since the city was loaded
+        public static bool Counted => roads.Values.Any(road => road.to.Any(to => to.lanes > 0 && to.samples >= Enough));
 
         // The roads with their counted cars, for the planner. nodes: the place of each junction in the net
         public static RoadNet Net(Dictionary<int, int> nodes)
@@ -272,11 +269,13 @@ namespace ClaudeBridge
                     Direction to = pair.Value.to[side];
                     if (to.lanes == 0) continue;
                     string key = pair.Value.key + " " + side;
-                    // Unknown at a stop or yield sign: taken as at lights
+                    // At a sign or roundabout the others decide: see Signs below
                     net.edges.Add(new RoadNet.Edge { from = side == 0 ? end : start, to = side == 0 ? start : end, length = Mathf.Max(1, pair.Value.length), lanes = to.lanes, capacity = to.capacity ?? to.lanes * NewRoadLane,
-                        arriving = to.samples < Enough ? 0 : to.arriving, key = key, old = key, at = new[] { pair.Value.middle.x, pair.Value.middle.z } });
+                        arriving = to.samples < Enough ? 0 : to.arriving, key = key, old = key, at = new[] { pair.Value.middle.x, pair.Value.middle.z },
+                        control = RoadManager._.GetIntersection(side == 0 ? road.startJunction : road.endJunction) is RoadIntersection ahead && ahead.IsRoundabout ? "Roundabout" : to.crossing == "Stop" || to.crossing == "Yield" ? to.crossing : null });
                 }
             }
+            foreach (int node in net.edges.Where(edge => edge.control != null).Select(edge => edge.to).Distinct().ToList()) net.Signs(node, FreeLane);
             return net;
         }
 

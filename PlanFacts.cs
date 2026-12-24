@@ -20,8 +20,14 @@ namespace ClaudeBridge
             "add_road", "change_road", "remove_road", "zone", "zone_row", "remove_lot", "edit_lot", "add_park", "remove_park", "add_plaza", "remove_plaza", "add_pond", "add_trees", "remove_trees", "add_props",
             "set_tax", "set_land_tax", "set_tickets", "set_school", "set_roundabout", "expand_service", "set_funding", "add_bus_line", "set_signals", "set_lanes"
         };
-        // What they do to the traffic can't be worked out from the roads
-        static readonly HashSet<string> unclear = new HashSet<string> { "set_tickets", "set_roundabout", "add_bus_line", "set_signals", "set_lanes" };
+        // What they do to the traffic can't be worked out
+        static readonly Dictionary<string, string> unclear = new Dictionary<string, string> { ["set_tickets"] = "free tickets", ["set_lanes"] = "the lanes at crossings" };
+
+        class Driver { public LotUnit home, work; public int household, from, to; }
+        readonly List<Driver> byCar = new List<Driver>();
+        // Of the plan that is being read
+        readonly HashSet<string> missing = new HashSet<string>();      // Not in its estimate
+        readonly HashSet<Driver> toBus = new HashSet<Driver>();
 
         readonly BridgeRunner runner;
         readonly Dictionary<int, int> nodes = new Dictionary<int, int>();
@@ -49,13 +55,15 @@ namespace ClaudeBridge
                 if (home.rci != RCI.R || home.data.households == null) continue;
                 int from = NodeOf(home);
                 if (from < 0) continue;
-                foreach (LotHousehold household in home.data.households)
+                for (int number = 0; number < home.data.households.Length; number++)
                 {
+                    LotHousehold household = home.data.households[number];
                     if (household.members == 0 || household.commute != (byte)Commute.Car || household.workLotIndex < 0 || household.GetWorkingMembers(household.members) == 0) continue;
                     LotUnit work = LotManager._.GetLot(household.workLotIndex);
                     int to = work == null || work.data == null ? -1 : NodeOf(work);
                     if (to < 0 || to == from) continue;
                     all.Add(new RoadNet.Trip { from = from, to = to });
+                    byCar.Add(new Driver { home = home, work = work, household = number, from = from, to = to });
                 }
             }
             drivers = all.Count;
@@ -85,7 +93,8 @@ namespace ClaudeBridge
             RoadNet then = now.Copy();
             List<(int node, double homes, double jobs)> added = new List<(int, double, double)>();
             List<Vector3[]> planned = new List<Vector3[]>();
-            bool blind = false;
+            missing.Clear();
+            toBus.Clear();
             JArray priced = new JArray();
             foreach (JToken token in commands.Take(MostSteps))
             {
@@ -102,15 +111,17 @@ namespace ClaudeBridge
                 command["priceKnown"] = known;
                 priced.Add(command);
                 plan.steps++;
-                blind |= unclear.Contains(type);
+                if (unclear.TryGetValue(type, out string left)) missing.Add(left);
                 yield return plan.steps;
             }
             if (commands.Count > MostSteps) plan.problems.Add("Only the first " + MostSteps + " steps count");
             plan.commands = priced.ToString(Newtonsoft.Json.Formatting.None);
             plan.price = Math.Round(plan.price);
             plan.monthly = Math.Round(plan.monthly);
-            if (blind) plan.notes.Add("the effect of bus lines, tickets, lights and lanes on the traffic is not in the estimate");
+            bool blind = missing.Count > 0;
+            if (blind) plan.notes.Add("the traffic estimate leaves out " + string.Join(", ", missing));
             List<RoadNet.Trip> extra = Extra(then, added);
+            extra.AddRange(OffTheRoad());
             bool same = extra.Count == 0 && then.edges.Count == now.edges.Count && then.edges.Zip(now.edges, (a, b) => a.key == b.key && a.capacity == b.capacity).All(one => one);
             finish(() => same ? new TrafficGuess { view = blind ? "unsure" : "same" } : RoadNet.Compare(now, then, trips, extra));
         }
@@ -165,7 +176,10 @@ namespace ClaudeBridge
                     foreach (float[] place in places) plan.shapes.Add(new Shape { kind = "green", points = new[] { place } });
                     return true;
                 }
-                case "set_signals": case "set_lanes": plan.shapes.Add(new Shape { kind = "stop", points = new[] { Flat(command["at"]) }, label = type == "set_lanes" ? "Lanes" : "Signs or lights" }); return true;
+                case "set_signals": case "set_lanes":
+                    plan.shapes.Add(new Shape { kind = "stop", points = new[] { Flat(command["at"]) }, label = type == "set_lanes" ? "Lanes" : "Signs or lights" });
+                    if (type == "set_signals") Signals(command, plan, then);
+                    return true;
             }
 
             // Before the price request, while everything is as it is
@@ -208,8 +222,9 @@ namespace ClaudeBridge
                 case "add_bus_line":
                     foreach (JToken stop in command["stops"] as JArray ?? new JArray()) plan.shapes.Add(new Shape { kind = "stop", points = new[] { Flat(stop) }, label = "Bus stop" });
                     plan.notes.Add("the monthly cost of the buses is not counted");
+                    Riders(command, plan, data);
                     break;
-                case "set_roundabout": plan.shapes.Add(new Shape { kind = "road", points = new[] { Flat(command["at"]) }, label = "Roundabout" }); break;
+                case "set_roundabout": plan.shapes.Add(new Shape { kind = "road", points = new[] { Flat(command["at"]) }, label = "Roundabout" }); Roundabout(command, then); break;
                 case "add_plaza": case "add_pond": case "add_trees":
                     plan.monthly -= Number("upkeep");
                     plan.green++;
@@ -243,6 +258,87 @@ namespace ClaudeBridge
             Vector3 middle = way[8];
             foreach ((int first, int last, int lanes, string side) in new[] { (to, from, back, " 0"), (from, to, forth, " 1") })
                 if (lanes > 0) then.edges.Add(new RoadNet.Edge { from = first, to = last, length = Mathf.Max(1, length), lanes = lanes, capacity = lanes * Traffic.NewRoadLane, key = key + side, at = new[] { middle.x, middle.z } });
+        }
+
+        // ---------------------------------------------------------------- Crossings and buses
+
+        // The junction there and its place in the net, or null when it isn't there yet
+        RoadIntersection Crossing(JObject command, out int node)
+        {
+            node = -1;
+            int index = SGModEdit.JunctionAt(BridgeRunner.Anchor(command["at"], "at"), 3);
+            return index >= 0 && nodes.TryGetValue(index, out node) ? RoadManager._.GetIntersection(index) : null;
+        }
+
+        void Signals(JObject command, Plan plan, RoadNet then)
+        {
+            RoadIntersection junction = Crossing(command, out int node);
+            if (junction == null) { missing.Add("signs at a crossing that isn't there yet"); return; }
+            Dictionary<(int road, int end), string> will = Junctions.Would(command, junction, out string error);
+            if (error != null) { plan.problems.Add("set signals: " + error); return; }
+            if (will.ContainsValue("Automatic")) { missing.Add("signs that the game chooses"); return; }
+            bool already = junction.phaseCount > 0;
+            foreach (KeyValuePair<(int road, int end), string> one in will)
+            {
+                if (!SGModEdit.TryGetRoad(one.Key.road, out SGModEdit.Road road)) continue;
+                string key = Traffic.Key(road.start, road.end) + " " + one.Key.end;
+                foreach (RoadNet.Edge edge in then.edges.Where(edge => edge.to == node && edge.key == key))
+                {
+                    edge.control = one.Value == "Stop" || one.Value == "Yield" ? one.Value : null;
+                    if (one.Value == "Free") edge.capacity = edge.lanes * Traffic.FreePerLane;
+                    else if (one.Value == "Light" && !already) edge.capacity = Traffic.AtLights(edge.lanes, junction.lightPhases);
+                }
+            }
+            then.Signs(node, Traffic.FreePerLane);
+        }
+
+        void Roundabout(JObject command, RoadNet then)
+        {
+            if (Crossing(command, out int node) == null || ((bool?)command["remove"] ?? false)) { missing.Add("the crossing that replaces a roundabout"); return; }
+            foreach (RoadNet.Edge edge in then.edges.Where(edge => edge.to == node)) edge.control = "Roundabout";
+            then.Signs(node, Traffic.FreePerLane);
+        }
+
+        // Who would leave the car for this line, by the game's own rules. They change over when they plan their trip anew, within about a year
+        void Riders(JObject command, Plan plan, Dictionary<string, object> data)
+        {
+            List<TransitLineData> lines = TrafficManager._.transitBusLineData;
+            int buses = lines.Sum(line => line.assignedVehicles);
+            float metres = lines.Sum(line => line.pathLengthMeters), length = Convert.ToSingle(data["length"]);
+            if (buses == 0 || metres <= 0) { missing.Add("the bus line, because no bus drives yet"); return; }
+            float seconds = lines.Where(line => line.pathLengthMeters > 0).Sum(line => TrafficManager.GetPathTravelTime(line.allPathIndex, null, null, out _));
+            // The buses are shared among all lines: a line more, and each of them comes less often
+            float wait = seconds * (metres + length) / metres / buses / 2;
+            BusLoop loop = new BusLoop(((JArray)command["stops"]).Select(Flat).ToArray(), length, wait);
+            float reach = TrafficManager._.busStopWalkingReach;
+            int riders = 0;
+            foreach (Driver driver in byCar)
+            {
+                LotData home = driver.home.data, work = driver.work.data;
+                float? trip = loop.Seconds(new[] { home.center.x, home.center.z }, new[] { work.center.x, work.center.z }, reach);
+                if (trip == null) continue;
+                float parking = (120 + 360 * (1 - Mathf.Clamp01((driver.home.realtime.parking - 50) / 50))) * (TrafficNetwork.localZones[home.accessAllRoadsIndex] >= 0 || TrafficNetwork.localZones[work.accessAllRoadsIndex] >= 0 ? 2 : 1);
+                Unity.Mathematics.int2 seed = new Unity.Mathematics.int2(home.households[driver.household].homeLotIndex, home.households[driver.household].homeHouseholdIndex);
+                if (!BusLoop.Takes(trip.Value, TrafficNetwork._.EstimateDriveSeconds(home, work) + parking, EstateUtils.GetBaseEstateWealth(driver.home.estate), seed.GetDeterministic01(1), seed.GetDeterministic01(3), seed.GetDeterministic01(4))) continue;
+                riders++;
+                toBus.Add(driver);
+            }
+            plan.notes.Add("about " + riders + " drivers would take the bus within a year, with the buses you have now; changing between lines isn't counted");
+        }
+
+        // The cars of those who take the bus, there and back
+        List<RoadNet.Trip> OffTheRoad()
+        {
+            List<Driver> all = toBus.ToList();
+            int step = Mathf.Max(1, Mathf.CeilToInt(all.Count / (float)MostTrips));
+            List<RoadNet.Trip> off = new List<RoadNet.Trip>();
+            for (int i = 0; i < all.Count; i += step)
+            {
+                float weight = -all.Count / (float)((all.Count + step - 1) / step); // Together exactly as many as they are
+                off.Add(new RoadNet.Trip { from = all[i].from, to = all[i].to, weight = weight });
+                off.Add(new RoadNet.Trip { from = all[i].to, to = all[i].from, weight = weight });
+            }
+            return off;
         }
 
         // The crossing there, a new one in the road it lands on, or a loose end

@@ -63,6 +63,8 @@ With `progressFor` instead of `replyTo`, the text is shown as what the assistant
 
 `plans` holds up to 4 plans for the Plans tab, each with `id`, `name`, `summary`, `commands` and optionally `council`. The mod answers in `plan-figures.json`: the price, the monthly cost, the traffic, the council and the steps the game refuses. With `"draft": true` the player sees nothing.
 
+`guide-listening.json` tells the window that an assistant is there. `guide.py wait` writes it every 2 seconds; the window looks at the age of the file. When it is older than 15 seconds, and no question is being answered, the window says that no AI is listening.
+
 `id` must be new for every answer. The mod shows at most 2,000 characters and 8 marks. `guide.py answer` does all this for you.
 
 ## Fair play
@@ -73,7 +75,7 @@ On by default since version 0.20. The option "Fair play" turns it off.
 - Building is always charged, also with "Charge the city budget" off.
 - The city gets the average tax rate of the month. The game pays a whole month at the rate of its last count, so a tax that is raised just before payday brings in a full month of high tax. On payday the mod works out the difference, adds or takes it, and shows a message. This holds for the game's own sliders too. A lasting change only differs in its first month. After loading a city, the average covers the days since then.
 
-It does not cover the funding of services, which the game also counts at one moment.
+Since version 0.21 the same goes for the funding of services: the city pays the average of the month. Changing how a private school is paid is not covered.
 
 ## Source files
 
@@ -94,6 +96,7 @@ It does not cover the funding of services, which the game also counts at one mom
 | `Plans.cs`, `PlanFacts.cs` | The figures of a plan, the traffic estimate and the council |
 | `Choices.cs` | The plans and the goal the player chose, and what came of them |
 | `Year.cs`, `Diary.cs` | The yearly report, and what happened in the city month by month |
+| `Listener.cs` | Whether an assistant is listening |
 | `Summary.cs` | The short summary for other AI chats and light mode |
 | `FairPlay.cs` | Fair play |
 | `Tips.cs`, `Details.cs`, `TipFacts.cs` | The tips on the overview, their details, and the numbers behind them |

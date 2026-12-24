@@ -18,7 +18,7 @@ namespace ClaudeBridge
     // With the window closed nothing of it is on the screen, and with it open the mouse wheel and the keys stay the game's
     public partial class Guide : MonoBehaviour
     {
-        const float PollSeconds = 0.5f, SlowSeconds = 180;
+        const float PollSeconds = 0.5f;
         const int MaxText = 2000, MaxMarks = 8, MaxLabel = 40, Kept = 20, MaxSteps = 4;
         const float Width = 1130, Height = 880, Inner = Width - 96, TabHeight = 76, PageHeight = Height - 168 - TabHeight;
         const float Larger = 1.25f, Margin = 20, Below = 290; // Below: from the middle of the screen to the bottom of the window, above the captions
@@ -38,11 +38,14 @@ namespace ClaudeBridge
         Vector3? spot;                      // The ground under the mouse when the player pressed the key
         string lastAnswer;                  // The id of the last guide.json that was shown
         string waitingFor;                  // The id of the question without an answer
+        string openQuestion = "";           // Its text
         readonly HashSet<string> unanswered = new HashSet<string>(), cleared = new HashSet<string>(); // Questions; cleared: their answer is still to come and must not be shown
         UnityEngine.UI.Button clear;
         float askedAt, heardAt, nextPoll;   // heardAt: the question, or the last sign of the AI
         int scrollDown;
         readonly List<string> steps = new List<string>(); // What the AI said it is doing, for the question that is open
+        Listener.Is listener;               // Whether an AI is there
+        string workShown;                   // The text of workRow
         RectTransform workRow;              // Shows them, and goes when the answer is there
         bool freeKeys;                      // Take the focus from the text field, next frame
         class Line { public Tip tip; public GameObject row; public UnityEngine.UI.Image light; public TextMeshProUGUI title, advice; public UnityEngine.UI.RawImage chart; public Texture2D drawing; public string drawn; }
@@ -87,7 +90,7 @@ namespace ClaudeBridge
                     Open();
                     Draw();
                 }
-                if (Time.unscaledTime >= nextPoll) { nextPoll = Time.unscaledTime + PollSeconds; if (open == this) FitScreen(); Read(); ShowStatus(); }
+                if (Time.unscaledTime >= nextPoll) { nextPoll = Time.unscaledTime + PollSeconds; if (open == this) FitScreen(); Read(); listener = Listener.Read(runner.folder, steps.Count > 0 || unanswered.Count > (waitingFor == null ? 0 : 1)) ?? listener; if (waitingFor != null && WorkText() != workShown) ShowWork(); ShowStatus(); }
                 WorkOnPlans();
                 if (open == this && page == Page.Overview && Time.unscaledTime >= nextTips) { if (detailed == null) ShowTips(false); else ShowDetails(false); }
                 if (open == this && page == Page.Year && yearMonth != World._.totalMonths) ShowYear();
@@ -185,7 +188,7 @@ namespace ClaudeBridge
             }), "Ask the AI about one place: point at the ground, press " + SGInput._.FormatInputKey(key.key) + ", then press this");
             Told(kit.CreateButton(content, "Done, check it", 0, 512, half, 56, () => Ask("done", "Done, check it")), "Let the AI check what you built after its last advice");
             Told(kit.CreateButton(content, "Show me where", half + 16, 512, half, 56, ShowWhere), "Move the camera to the first spot of the last answer");
-            Told(kit.CreateButton(content, "Copy for another AI", 0, 576, half, 56, CopyQuestion), "Copy your question with a short summary of the city, for any AI chat, also a free one in a browser. Without a question it asks what to do next");
+            Told(kit.CreateButton(content, "Copy for another AI", 0, 576, half, 56, CopyQuestion), "Copy your question with a short summary of the city, for any AI chat, also a free one in a browser. With nothing typed it copies the question that is still open, or asks what to do next");
             Told(kit.CreateButton(content, "Paste the answer", half + 16, 576, half, 56, PasteAnswer), "Show the answer you copied from the other AI here, and mark the places it names. It is only shown, never carried out");
             foreach ((string who, string text) in talk) AddRow(who, text);
             workRow = null;
@@ -438,12 +441,15 @@ namespace ClaudeBridge
         }
 
         // The last steps in one row under the question. Straight after asking it says that the question is on its way
+        string WorkText() => steps.Count == 0 ? Listener.Waiting(listener) : string.Join("\n", steps);
+
         void ShowWork()
         {
             if (open != this) return;
             if (workRow != null) { workRow.gameObject.SetActive(false); Destroy(workRow.gameObject); workRow = null; }
             if (waitingFor == null) return;
-            workRow = NewRow(steps.Count == 0 ? "Your question is sent. Waiting for Claude to pick it up" : string.Join("\n", steps), ColorManager._.darkWhiteSG);
+            workShown = WorkText();
+            workRow = NewRow(workShown, steps.Count == 0 && listener == Listener.Is.Absent ? ColorManager._.lightRedSG : ColorManager._.darkWhiteSG);
         }
 
         RectTransform NewRow(string shown, Color? color)
@@ -474,7 +480,7 @@ namespace ClaudeBridge
             tabs[(int)Page.Ask].GetComponentInChildren<TextMeshProUGUI>(true).text = unread ? "Ask (new)" : "Ask Claude";
             tabs[(int)Page.Plans].GetComponentInChildren<TextMeshProUGUI>(true).text = newPlans ? "Plans (new)" : "Plans";
             clear.interactable = talk.Count > 0 || marks.Count > 0 || plans.Count > 0;
-            string waiting = (waitingFor == null ? "" : Time.unscaledTime - heardAt > SlowSeconds ? "Nothing heard for a while. Is the AI listening?" : (steps.Count == 0 ? "Sent, " : "Claude is working, ") + Mathf.FloorToInt(Time.unscaledTime - askedAt) + " s");
+            string waiting = Listener.Status(listener, waitingFor == null ? (double?)null : Time.unscaledTime - askedAt, Time.unscaledTime - heardAt, steps.Count > 0);
             status.text = Place("Here", spot) + waiting;
             ShowPlanStatus(waiting);
         }
@@ -493,6 +499,7 @@ namespace ClaudeBridge
         {
             freeKeys = true;
             waitingFor = Guid.NewGuid().ToString("N").Substring(0, 12);
+            openQuestion = text;
             askedAt = heardAt = Time.unscaledTime;
             steps.Clear();
             if (workRow != null) { workRow.gameObject.SetActive(false); Destroy(workRow.gameObject); workRow = null; }
@@ -533,6 +540,7 @@ namespace ClaudeBridge
         {
             freeKeys = true;
             string text = input.text.Trim();
+            if (text == "" && waitingFor != null) text = openQuestion;
             if (text == "") text = spot == null ? "What should I do next?" : "What should I do here?";
             string summary = City.Try("summary", () => Overview.Short(SpotFor("copy", null), mod.settings.fairPlay));
             if (summary == null) { SGModAPI.Notify("The summary could not be made. See Player.log"); return; }

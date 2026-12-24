@@ -19,7 +19,7 @@ namespace ClaudeBridge
 {
     public class BridgeMod : SGCodeMod
     {
-        public const string Version = "0.20"; // As in mod.json. Scripts ask for it before they use what an older mod would misread
+        public const string Version = "0.21"; // As in mod.json. Scripts ask for it before they use what an older mod would misread
 
         [Serializable]
         public class Settings { public bool acceptCommands = true; public bool fairPlay = true; public bool lightMode = false; public bool chargeBudget = true; public bool pauseWhenBroke = true; public bool showPosition = true; public bool showDate = true; public bool followWork = true; public bool showCaptions = true; public bool warnUtilities = true; public bool warnTraffic = true; public bool calmLoad = true; public bool guide = true; }
@@ -91,7 +91,7 @@ namespace ClaudeBridge
             ui.AddToggle("Accept commands", settings.acceptCommands, on => { settings.acceptCommands = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Guide: ask the AI for advice in the game", settings.guide, on => { settings.guide = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Light mode: for an AI with a small allowance", settings.lightMode, on => { settings.lightMode = on; SGModSettings.Save(this, settings); });
-            ui.AddToggle("Fair play: no tax trick, no job swaps, always pay", settings.fairPlay, on => { settings.fairPlay = on; SGModSettings.Save(this, settings); });
+            ui.AddToggle("Fair play: no payday trick, no job swaps, always pay", settings.fairPlay, on => { settings.fairPlay = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Charge the city budget (always with fair play)", settings.chargeBudget, on => { settings.chargeBudget = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Pause when the money runs out", settings.pauseWhenBroke, on => { settings.pauseWhenBroke = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Warn before power, water or waste runs out", settings.warnUtilities, on => { settings.warnUtilities = on; SGModSettings.Save(this, settings); });

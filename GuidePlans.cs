@@ -90,7 +90,7 @@ namespace ClaudeBridge
         {
             if (planStatus == null) return;
             string work = planning != null && !planning.draft ? "Working out the plans" : waitingFor != null && steps.Count > 0 ? steps[steps.Count - 1] : waiting;
-            planStatus.text = Place("Here", spot) + Place("Like there", there) + (work == "" && spot == null && plans.Count == 0 ? "Say what you want. You get plans with their price, and nothing is built" : work);
+            planStatus.text = Place("Here", spot) + Place("Like there", there) + (work == Listener.Status(Listener.Is.Listening, null, 0, false) && spot == null && plans.Count == 0 ? "Say what you want. You get plans with their price, and nothing is built" : work);
         }
 
         // ---------------------------------------------------------------- Working plans out
@@ -129,10 +129,16 @@ namespace ClaudeBridge
                 if (now.traffic.Any(task => !task.IsCompleted)) return;
                 CouncilFacts facts = PlanReader.Facts();
                 facts.memory = Choices.Memory();
+                (int count, double off, double bias) record = Choices.Record();
                 for (int i = 0; i < now.done.Count; i++)
                 {
                     if (now.traffic[i].IsFaulted) mod.LogError("Traffic of a plan: " + now.traffic[i].Exception.InnerException);
                     now.done[i].traffic = now.traffic[i].IsFaulted ? new TrafficGuess() : now.traffic[i].Result;
+                    if (now.done[i].traffic.at != null)
+                    {
+                        if (record.count >= 3) now.done[i].traffic.Widen(record.off);
+                        now.done[i].notes.Add(Choices.Told(record));
+                    }
                     now.done[i].council = Council.Judge(now.done[i], facts);
                 }
                 TellFigures(now, null);
@@ -304,7 +310,8 @@ namespace ClaudeBridge
             Choices.Add(new Choice
             {
                 id = plan.id, name = plan.name, how = claude ? "claude" : "player", month = World._.totalMonths, price = plan.price, monthly = plan.monthly, monthlyBefore = Budget._.monthlyCashFlow,
-                view = traffic.view, at = traffic.at, loadBefore = traffic.before, low = traffic.low, high = traffic.high, population = World._.population, undo = City.Try("the old plots", () => OldPlots(plan))
+                view = traffic.view, at = traffic.at, loadBefore = traffic.before, expected = traffic.after, cityLoad = City.Try("the traffic now", () => Traffic.Net(new Dictionary<int, int>()).Load),
+                roads = plan.shapes.Where(shape => shape.kind == "road" && shape.points.Length > 1).Select(shape => shape.points[shape.points.Length / 2]).ToList(), low = traffic.low, high = traffic.high, population = World._.population, undo = City.Try("the old plots", () => OldPlots(plan))
             }, mod);
             JObject sent = new JObject { ["id"] = plan.id, ["name"] = plan.name, ["price"] = plan.price, ["commands"] = JArray.Parse(plan.commands) };
             Ask(claude ? "build" : "chosen", claude ? "Build the plan " + plan.name + ", for at most " + Council.N(plan.price) : "I will build the plan " + plan.name + " myself", null, sent);

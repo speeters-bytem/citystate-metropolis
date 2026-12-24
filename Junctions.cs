@@ -57,6 +57,30 @@ namespace ClaudeBridge
             data["junction"] = Describe(junction, true);
         }
 
+        // For the planner: what each road into the junction would meet, by [road, end]; Automatic when the game decides. Changes nothing
+        public static Dictionary<(int road, int end), string> Would(JObject command, RoadIntersection junction, out string error)
+        {
+            Dictionary<(int, int), string> will = new Dictionary<(int, int), string>();
+            error = null;
+            if (junction.IsRoundabout) { error = "A roundabout has no lights or signs."; return will; }
+            bool lights = (bool?)command["lights"] ?? false, reset = (bool?)command["reset"] ?? false;
+            if (lights && !reset && junction.lightPhases < 2) { error = "This junction can't have lights."; return will; }
+            for (int i = 0; i < junction.splinesBranch.Count; i++)
+            {
+                bool own = !reset && junction.controls != null && junction.controls[0] != (byte)JunctionControl.Light && i < junction.controls.Length && junction.controls[i] != Automatic;
+                will[(junction.splinesBranch[i].x, junction.splinesBranch[i].y)] = lights && !reset ? "Light" : own ? ((JunctionControl)junction.controls[i]).ToString() : "Automatic";
+            }
+            if (lights || reset) return will;
+            foreach (JToken sign in command["signs"] as JArray ?? new JArray())
+            {
+                int branch = Branch(junction, sign["from"], out error);
+                if (error != null) return will;
+                string wanted = (string)sign["sign"];
+                will[(junction.splinesBranch[branch].x, junction.splinesBranch[branch].y)] = wanted == "none" ? "Free" : wanted == "yield" ? "Yield" : wanted == "stop" ? "Stop" : "Automatic";
+            }
+            return will;
+        }
+
         // links: [{"from": [x, z], "lane": n, "to": [x, z], "toLane": n, "on": true|false}] | reset: true
         public static void SetLanes(JObject command, Vector3 at, Dictionary<string, object> data, out string error)
         {

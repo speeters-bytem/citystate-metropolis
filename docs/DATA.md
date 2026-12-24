@@ -14,7 +14,7 @@
 | `history-<city>.json` | the mod | Each game month. See [city history](#city-history) |
 | `diary-<city>.json` | the mod | Each game month. See [diary](#diary) |
 | `choices-<city>.json` | the mod | When the player chooses a plan or a goal. See [choices](#choices) |
-| `question.json`, `guide.json`, `plan-figures.json` | the mod and the client | For the guide window. See [how it works](HOW-IT-WORKS.md#the-guide-window) |
+| `question.json`, `guide.json`, `plan-figures.json`, `guide-listening.json` | the mod and the client | For the guide window. See [how it works](HOW-IT-WORKS.md#the-guide-window) |
 
 Points are `[x, y, z]` in metres, where y is the height, unless this page says `[x, z]`.
 
@@ -31,7 +31,7 @@ Points are `[x, y, z]` in metres, where y is the height, unless this page says `
 | `gameVersion` | Version of the game |
 | `month`, `day` | Game time: months since the start, and the day of the month |
 | `acceptsCommands`, `chargesBudget` | Two of the mod's options. `chargesBudget` is always `true` with fair play |
-| `fairPlay` | `on`, `refuses` (the commands it refuses now), and `lastSettlement` with `settledMonth`: the last amount the city got or paid because a tax changed during a month. See [fair play](HOW-IT-WORKS.md#fair-play) |
+| `fairPlay` | `on`, `refuses` (the commands it refuses now), and `lastSettlement` with `settledMonth`: the last amount the city got or paid because a tax or service funding changed during a month. See [fair play](HOW-IT-WORKS.md#fair-play) |
 | `speed` | 0 when the game is paused, otherwise 1 to 3 |
 | `alarm` | Why the mod paused the game, or `null`. It stays until `set_speed` starts the game again |
 | `lastSave` | The last save made with `save_city` since the city was loaded: `name`, `month` and `day`. `null` when there is none |
@@ -329,7 +329,7 @@ When you load an older save, the file goes on from that month. What came later s
 
 ## Choices
 
-`choices-<city>.json` keeps the last 40 plans that the player chose in the guide window, under `choices`: what was expected, and `result` after 12 months. `undo` holds the old layout of plots that the plan changed. `goal` is the goal of the year and `goalResult` how it ended.
+`choices-<city>.json` keeps the last 40 plans that the player chose in the guide window, under `choices`: what was expected, and `result` after 12 months. `miss` is how far the traffic estimate was off, as a share of what the road can take, or `null` when that can't be said. `undo` holds the old layout of plots that the plan changed. `goal` is the goal of the year and `goalResult` how it ended.
 
 ## lots.json
 

@@ -19,6 +19,9 @@ namespace ClaudeBridge
         public double loadBefore, low, high;
         public int population;
         public string result;               // After a year
+        public double expected, cityLoad;   // Of the road, and of all roads together before
+        public List<float[]> roads;         // The middle of each new road: is it there?
+        public double? miss;                // How far the estimate was off, as a share of what the road can take. null: it can't be said
         public bool putBack;
         public List<JObject> undo;          // The plots as they were before
     }
@@ -59,6 +62,27 @@ namespace ClaudeBridge
 
         public static void Take(Goal wanted, SGCodeMod mod) { goal = wanted; goalResult = null; Save(mod); }
 
+        // The estimate next to what happened. city: how full all roads together are now. What the whole city's traffic did is taken out of it
+        public static double? Miss(Choice one, double? load, double city, bool built) =>
+            one.at == null || load == null || !built || one.putBack || one.cityLoad <= 0 || city <= 0 ? (double?)null : load.Value - one.expected * city / one.cityLoad;
+
+        // How good the estimates were in this city
+        public static (int count, double off, double bias) Record()
+        {
+            List<double> misses = all.Where(one => one.miss != null && !one.putBack).Select(one => one.miss.Value).ToList();
+            return misses.Count == 0 ? (0, 0, 0) : (misses.Count, misses.Average(miss => Math.Abs(miss)), misses.Average());
+        }
+
+        public static string Told((int count, double off, double bias) record)
+        {
+            if (record.count == 0) return "no traffic estimate was checked in this city yet: the first check comes a year after a plan is built";
+            string line = (record.count == 1 ? "the only checked estimate was " : record.count + " checked estimates were on average ") + Council.P(record.off) + " of a full road off";
+            return line + (record.count >= 3 && Math.Abs(record.bias) > record.off / 2 ? record.bias > 0 ? ", mostly too hopeful" : ", mostly too gloomy" : "");
+        }
+
+        // Of a plan by the player only new roads can be seen
+        static bool Built(Choice one) => one.roads == null || one.roads.Count == 0 ? one.how == "claude" : one.roads.All(road => SGModEdit.RoadAt(BridgeRunner.Anchor(new JArray(road[0], road[1]), "road")) >= 0);
+
         // load: how full the road there is now
         public static string Result(Choice one, double? load, double monthly, int population)
         {
@@ -70,9 +94,15 @@ namespace ClaudeBridge
         public static void MonthStarted(int month, SGCodeMod mod)
         {
             bool changed = false;
+            RoadNet net = null;
+            if (!Traffic.Counted) return; // Just loaded: next month
             foreach (Choice one in all.Where(one => one.result == null && !one.putBack && month - one.month >= Wait))
             {
-                one.result = Result(one, one.at == null ? null : Traffic.LoadAt(one.at), Budget._.monthlyCashFlow, World._.population);
+                net = net ?? Traffic.Net(new Dictionary<int, int>());
+                double? load = one.at == null ? null : net.LoadAt(one.at);
+                one.result = Result(one, load, Budget._.monthlyCashFlow, World._.population);
+                one.miss = Miss(one, load, net.Load, Built(one));
+                if (one.miss != null) one.result += ". Without the change in the whole city's traffic, the estimate was " + Council.P(Math.Abs(one.miss.Value)) + " of a full road " + (one.miss > 0 ? "too low" : "too high");
                 changed = true;
             }
             if (goal != null && goalResult == null && month - goal.month >= Wait && CityHistory.Now(goal.field) is double now)

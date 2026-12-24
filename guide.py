@@ -35,6 +35,7 @@ FIGURES = "plan-figures.json"
 ROADS = {"add_road", "change_road", "remove_road", "set_roundabout", "set_signals", "set_lanes"}
 CAPPED = {"add_road", "change_road", "remove_road", "set_roundabout", "zone", "zone_row", "add_park", "remove_lot", "edit_lot", "add_plaza", "add_pond", "add_trees", "add_props", "expand_service", "add_bus_line"}
 CELLS = {"B": ("Building", 2), "1": ("Building", 1), "0": ("Building", 0), "A": ("ParkingAccess", 2), "P": ("ParkingSlot", 2), "W": ("WalkingAccess", 2), "O": ("Prop", 2), "T": ("Tree", 2), "F": ("Free", 2)}
+LISTENING = "guide-listening.json"               # In the bridge folder, written again every 2 seconds by wait, and with everything that is sent
 ASKED = STEP.with_name("guide-asked.json")     # The question that is being answered now
 HOMES = {"LC": "low income homes", "MC": "middle income homes", "UC": "high income homes"}
 WORK = {"BR": "basic shops", "AR": "advanced shops", "BO": "basic offices", "AO": "advanced offices", "BI": "basic industry", "AI": "advanced industry"}
@@ -149,19 +150,33 @@ def peek(name):
     except (OSError, ValueError): return {}
 
 
+def alive():
+    """The window looks at the age of this file: without it the player can't know whether anybody hears them."""
+    try: (bridge.bridge_folder() / LISTENING).write_text(json.dumps({"listening": True}), encoding="utf-8")
+    except OSError: pass
+
+
 def wait():
     """Returns once the player asked something in the game that has no answer yet."""
+    seen, beat = None, 0
     while True:
+        if time.monotonic() > beat:
+            alive()
+            beat = time.monotonic() + 2
         question = peek("question.json")
         if question and question["id"] != peek("guide.json").get("replyTo"):
             state = peek("state.json")
+            if question["id"] != seen and state.get("city") == question["city"]:
+                seen = question["id"]   # Tell it at once: the numbers can take a while
+                ASKED.write_text(json.dumps(question), encoding="utf-8")
+                progress("I have your question. Waiting for the newest numbers of your city")
             # The mod writes the city again for every question
             if state.get("city") == question["city"] and state["exportedAtUtc"] >= question["askedAtUtc"]:
                 time.sleep(1)       # lots.json follows right after state.json
                 break
         time.sleep(0.5)
     ASKED.write_text(json.dumps(question), encoding="utf-8")
-    progress("I have your question. Reading the numbers of your city now")
+    progress("Reading the numbers of your city")
     print(f"The player asks ({question['kind']}): {question['text']}")
     if question.get("first"): print("The talk was empty before this: the player no longer sees any earlier answer")
     if question["at"]: print(f"Here means {spot(question['at'])}")
@@ -405,6 +420,7 @@ def put(message):
     for attempt in range(40):
         try:
             os.replace(temporary, path)
+            alive()
             return message["id"]
         except PermissionError: time.sleep(0.05)   # The game is reading it
     sys.exit("The game did not let go of guide.json. Try again.")
