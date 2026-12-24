@@ -22,6 +22,7 @@ namespace ClaudeBridge
         {
             RoadIntersection junction = Find(at, out error);
             if (error != null) return;
+            if (junction.IsRoundabout) { error = "A roundabout has no lights or signs."; return; }
             int branches = junction.splinesBranch.Count;
             byte[] controls;
             if ((bool?)command["reset"] ?? false) controls = null;

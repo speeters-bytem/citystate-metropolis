@@ -17,6 +17,7 @@ namespace ClaudeBridge
         public static void Expand(LotUnit lot, JObject command, double balance, bool mayBorrow, Dictionary<string, object> data, out string error)
         {
             if (!IsService(lot, out error)) return;
+            if (lot.data.IsPrivateSchool()) { error = "A private school grows by itself when it is full."; return; }
             if (Census._ == null || expansion == null || chosen == null) { error = "This game version has no expansion the mod knows."; return; }
             object[] result = { lot, (byte)0, 0f, 0d };
             bool possible = (bool)expansion.Invoke(Census._, result);
@@ -45,6 +46,7 @@ namespace ClaudeBridge
         public static void SetFunding(LotUnit lot, JObject command, Dictionary<string, object> data, out string error)
         {
             if (!IsService(lot, out error)) return;
+            if (lot.data.IsPrivateSchool() && lot.data.privateSchoolMode != 2) { error = "The city pays only for vouchers: set_school with mode vouchers first."; return; }
             if (PowerWaterWaste.IsUtility(lot.estate)) { error = "Power, water and waste have no funding of their own."; return; }
             float low = 0, high = 100;
             if (Census._ != null && Census._.sliderBudget_S != null) { low = Census._.sliderBudget_S.minValue; high = Census._.sliderBudget_S.maxValue; }
@@ -53,6 +55,26 @@ namespace ClaudeBridge
             data["was"] = (int)lot.data.budget;
             lot.data.budget = (byte)Mathf.RoundToInt(percent);
             data["monthly"] = Math.Round(lot.data.GetServiceCost(lot.data.workers));
+        }
+
+        static readonly string[] schoolModes = { "taxed", "exempt", "vouchers" };
+        public static string SchoolMode(LotUnit lot) => lot.data.IsPrivateSchool() ? schoolModes[Mathf.Clamp(lot.data.privateSchoolMode, 0, 2)] : null;
+
+        // taxed: it pays taxes. exempt: it pays none and teaches better. vouchers: the city pays it, and a third of its places is for low incomes
+        public static void SetSchool(LotUnit lot, JObject command, Dictionary<string, object> data, out string error)
+        {
+            if (!IsService(lot, out error)) return;
+            if (!lot.data.IsPrivateSchool()) { error = "That is not a private school."; return; }
+            int mode = Array.IndexOf(schoolModes, (string)command["mode"]);
+            if (mode < 0) { error = "mode must be taxed, exempt or vouchers."; return; }
+            short was = lot.data.privateSchoolMode;
+            data["was"] = SchoolMode(lot);
+            double before = Monthly();
+            lot.data.privateSchoolMode = (short)mode;
+            data["monthly"] = Math.Round(Monthly() - before); // What it does to the city's balance
+            if ((bool?)command["quote"] ?? false) lot.data.privateSchoolMode = was;
+
+            double Monthly() => (lot.data.privateSchoolMode == 0 ? LotUtils.PrivateSchoolTax(lot) + LotUtils.GetLandTax(lot) : 0) - lot.data.GetServiceCost(lot.data.workers);
         }
 
         // What a new building costs a month when all its jobs are filled

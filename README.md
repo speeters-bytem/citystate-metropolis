@@ -2,19 +2,22 @@
 
 A code mod for Citystate Metropolis that lets an outside program, such as Claude, read a running city and build in it. The mod and the program exchange JSON files in a folder on your own PC. The mod opens no network connection.
 
-This is an unofficial, player-made mod. Version 0.13 was built and used with game version Early Access v1.2.
+There are two ways to use it. The program can build for you, or it can [guide you](GUIDE.md): you ask for advice in a window in the game, and build yourself.
+
+This is an unofficial, player-made mod. Version 0.17 **needs game version 2.0 or later**. Several new parts have not really been tried in a city yet: the [changelog](CHANGELOG.md) lists them.
 
 ## What it can do
 
 | Area | Read | Change |
 |---|---|---|
-| Roads | position, length, style, traffic flow, parked cars, load and queues per direction, history per month | build, curve, change the type, move junctions, remove |
-| Lots | use, residents, jobs, land value, air quality, parking and more | zone homes, shops, offices, industry and services; remove |
+| Advice | what the player asks in the guide window | answers in the game, with spots marked on the ground |
+| Roads | position, length, style, traffic flow, parked cars, load and queues per direction, history per month | build, curve, change the type, move junctions, make roundabouts, remove |
+| Lots | use, residents, jobs, land value, air quality, parking and more | zone homes, shops, offices, industry and services, also private schools; change the layout of a finished lot; remove |
 | Services | capacity, users, monthly cost and funding per building | expand a building, set its funding |
 | Junctions | lights, signs, lanes | lights, signs, lane links |
-| Buses | users, buses and cost per line, and why buses are missing | add and remove lines, ask people to rethink their trip |
-| Parks | the props you can place, monthly upkeep | place and remove trees, benches and other props |
-| Money | balance, cash flow, debt, demand and tax per group | tax rates (with a forecast first), the sovereign fund, repaying the loan |
+| Buses | users, buses and cost per line, and why buses are missing | add and remove lines, make tickets free, ask people to rethink their trip, let people swap jobs |
+| Parks | the props you can place, monthly upkeep, the score of each park | lay out and remove parks, plazas and ponds; place and remove trees, benches and other props |
+| Money | balance, cash flow, debt, demand and tax per group | tax rates and land tax (with a forecast first), the sovereign fund, repaying the loan |
 | Power, water, waste | load, growth and months left, with warnings | build plants (as services) |
 | People | how many drive, ride, are at home or at work, and when they leave | |
 | Game | speed, date, goals for the city's stars | make a new save, pause and set the speed, move the camera, show a caption |
@@ -79,6 +82,7 @@ Without `"quote": true`, the same command builds the lot and charges the city. T
 | Guide | Contents |
 |---|---|
 | [Guide for AI assistants](AGENTS.md) | Installing, testing the connection, reading the city and building, step by step for any AI |
+| [Guidance mode](GUIDE.md) | How an AI assistant advises while the player builds |
 | [Setup](docs/SETUP.md) | Requirements, installing, options, updating, removing, troubleshooting |
 | [Client](docs/CLIENT.md) | Every `bridge.py` command, plan files, exit codes, and the scripts for finding problems and checking traffic |
 | [Commands](docs/COMMANDS.md) | Every building command with its fields, an example and what it returns |

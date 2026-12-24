@@ -1,0 +1,34 @@
+# Guidance mode: the AI advises, the player builds
+
+The second way to use the bridge. In the first one the AI sends orders and builds. Here the player keeps the tools and the AI looks along, says what the city needs next, and checks how it went. Use one of the two at a time: the player says which.
+
+## Rules for the AI
+
+1. **Build and change nothing.** Never use `bridge.py send`, also not for prices: a price for a lot borrows the player's zoning tool and mouse. The only order allowed is `guide.py show`, and only after the player said that you may move the camera. Text and marks through `guide.py answer` are no orders.
+2. **One step at a time**, two or three when they belong together. Wait until the player says it is done, or asks for something else.
+3. **Fix first what hurts most**: power and water, then money, jammed roads, full schools, hospitals and police, jobs, and then growth and the next star. The rules and their evidence are in [BEST-PRACTICES.md](BEST-PRACTICES.md). Say it when a rule is only a guess.
+4. **The player's plan wins.** Ask what they want from the city when you don't know it, and advise towards that. When they do something else than you advised, go on from there.
+
+## Every step says
+
+- **What** to do, with the type, size and number, such as "4 home lots, low density, 6x8 cells".
+- **Where**, as a direction from something the player can see, and the coordinates. The mod shows those of the mouse at the top of the screen: x grows to the east, z to the north.
+- **Why**, with the number from the city that asks for it.
+- **What should happen**, and after how many game months, so that both can see whether it worked.
+
+## The loop, in the game
+
+The player presses G (it can be changed in Settings > Input) and asks in the window: what next, what here, "Done, check it", or a question of their own. "Here" is the ground under the mouse when they pressed the key. The window works with "Accept commands" off, so the player can be sure that nothing is built for them.
+
+1. `python guide.py wait` in the background: it ends when the player asks something, and prints the question with the state of the city. After "Done" it also prints what changed since the last step.
+2. Answer with `python guide.py answer "text" --at X Z "label" --step "the step in one line"`. `--at` marks a spot on the ground, at most 8. `--step` remembers the city for the check; leave it out when the answer is no step. Keep the text under about 80 words: the player reads it while playing.
+3. Start `wait` again at once. Without it nobody hears the player. It also stops when the session that runs it ends: start it again in the next session, and tell the player when you stop listening. A question asked in between is still picked up, as long as the same city stays loaded.
+4. When a step should have worked after some months, look again and say honestly whether it did.
+
+## The loop, in a chat
+
+Without the window (mod before the guide was added), or when the player prefers it:
+
+1. `python guide.py look`: the state of the city, and what is near the player's mouse.
+2. Give the step, and run `python guide.py start "the step in one line"`.
+3. When the player says it is done: `python guide.py check`. The files are written once per game day, so nothing new appears while the game is paused.

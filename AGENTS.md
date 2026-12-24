@@ -10,6 +10,13 @@ This guide is for any AI assistant that helps a player with Citystate Metropolis
 
 **You must run on the Windows PC that has the game**, with a shell and access to the player's `AppData` folder. A chat window or a cloud session that only sees this repository cannot reach the game. If that is where you are, tell the player and stop.
 
+**There are two ways to help. Ask the player which one they want**, and use one at a time:
+
+- **You build.** You send commands and the player watches. This guide describes that way.
+- **You advise.** The player builds, and asks you for advice in a window in the game. Install the mod and test the connection as below, then follow [GUIDE.md](GUIDE.md) and send no building commands.
+
+The mod needs game version 2.0 or later.
+
 ## Rules
 
 1. **Ask the player first** before you close or restart the game, install software, take a loan (`allowLoan`), demolish something, or load another city. Unsaved progress is lost when the game closes, and nothing you build or demolish can be undone.
@@ -174,6 +181,7 @@ Ask the player to save and close the game, then run `git pull`, set `$game` agai
 
 | Guide | Contents |
 |---|---|
+| [Guidance mode](GUIDE.md) | Advising while the player builds |
 | [Setup](docs/SETUP.md) | Options, removing the mod, troubleshooting |
 | [Client](docs/CLIENT.md) | Every client command and the format of a plan |
 | [Commands](docs/COMMANDS.md) | Every command with an example |

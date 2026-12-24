@@ -63,11 +63,19 @@ namespace ClaudeBridge
 
         // People with a job rethink their trip only every 25 minutes or so of play. This asks those who are at home now to do it at once,
         // with the game's own method, and tells why the others stay with their car. Repeat it to reach more of them
+        public static Action<int> refresh = agent => TrafficManager._.RefreshCommutePath(agent); // The game's own method; the offline tests use another
+
+        // "all": also people without a stop near home and work, for a new route and perhaps another job. Everyone keeps the moment they leave:
+        // the game would let everyone wait 6 to 12 months again, which empties the roads first and fills them all at once later
         public static void RethinkTrips(JObject command, Dictionary<string, object> data, out string error)
         {
             error = null;
             TrafficManager traffic = TrafficManager._;
+            traffic.dataHandle.Complete(); // The game's own threads read the cars
             int limit = Math.Min(Math.Max((int?)command["max"] ?? 200, 1), 1000), asked = 0, tookBus = 0, noStopHome = 0, noStopWork = 0, onRoad = 0, already = 0;
+            int changedJob = 0, fartherJob = 0, startedDriving = 0, stoppedDriving = 0;
+            double before = 0, after = 0;
+            bool all = (bool?)command["all"] ?? false;
             int first = Math.Max((int?)command["from"] ?? 0, 0), agent = first;
             List<Vector2> stops = TrafficNetwork._.busStops.Select(stop => stop.position).ToList();
             float reach = traffic.busStopWalkingReach;
@@ -80,15 +88,33 @@ namespace ClaudeBridge
                 LotUnit home = LotManager._.GetLot(household.homeLotIndex), work = LotManager._.GetLot(household.workLotIndex);
                 if (home == null || work == null) continue;
                 if (household.transitUse == 1) { already++; continue; }
-                if (!Near(home.data.center)) { noStopHome++; continue; }
-                if (!Near(work.data.center)) { noStopWork++; continue; }
+                if (!all && !Near(home.data.center)) { noStopHome++; continue; }
+                if (!all && !Near(work.data.center)) { noStopWork++; continue; }
                 if (person.state != AgentState.Parked || !person.goingToWork) { onRoad++; continue; }
-                traffic.RefreshCommutePath(agent);
+                refresh(agent);
                 asked++;
-                if (home.data.households[person.householdIndex].transitUse == 1) tookBus++;
+                LotHousehold now = home.data.households[person.householdIndex];
+                if (now.transitUse == 1) tookBus++;
+                if (now.allAgentsIndex >= 0)
+                {
+                    TrafficAgent again = TrafficManager.allAgents[now.allAgentsIndex];
+                    again.waitUntilTick = person.waitUntilTick;
+                    TrafficManager.allAgents[now.allAgentsIndex] = again;
+                }
+                if (!all) continue;
+                LotUnit newWork = LotManager._.GetLot(now.workLotIndex) ?? work;
+                float was = Utils.Distance2D(home.data.center, work.data.center), isNow = Utils.Distance2D(home.data.center, newWork.data.center);
+                before += was;
+                after += isNow;
+                if (newWork != work) { changedJob++; if (isNow > was) fartherJob++; }
+                if (person.commute != 0 && now.commute == 0) startedDriving++;
+                if (person.commute == 0 && now.commute != 0) stoppedDriving++;
             }
             data["asked"] = asked; data["tookBus"] = tookBus; data["alreadyOnBus"] = already; data["noStopNearHome"] = noStopHome;
             data["noStopNearWork"] = noStopWork; data["busyNow"] = onRoad; data["next"] = agent; data["people"] = traffic.allAgents_nextAvailableIndex; data["stops"] = stops.Count;
+            if (!all) return;
+            data["changedJob"] = changedJob; data["jobFartherAway"] = fartherJob; data["startedDriving"] = startedDriving; data["stoppedDriving"] = stoppedDriving;
+            data["metresToWorkBefore"] = asked == 0 ? 0 : Math.Round(before / asked); data["metresToWorkAfter"] = asked == 0 ? 0 : Math.Round(after / asked);
         }
 
         public static void RemoveLine(JObject command, out string error)
@@ -234,10 +260,35 @@ namespace ClaudeBridge
                     return found == null ? (object)new { line } : new
                     {
                         line, found.users, buses = found.assignedVehicles, wanted = found.optimalVehicles, stops = found.stopCount, length = Finite(found.pathLengthMeters),
-                        speed = Finite(found.averageSpeed), cost = Finite(found.totalCost), costPerUser = Finite(found.costPerCommuter)
+                        speed = Finite(found.averageSpeed), cost = Finite(found.totalCost), costPerUser = Finite(found.totalCost / found.users), tickets = Finite(found.Tickets), found.freeTickets
                     };
                 }).ToArray()
             };
+        }
+
+        // line: its number in state.json, or "all". Free tickets count as a trip that is two minutes shorter when people choose
+        public static void SetTickets(JObject command, Dictionary<string, object> data, out string error)
+        {
+            TransitTool tool = Tool(out error);
+            if (error != null) return;
+            bool? free = (bool?)command["free"];
+            if (free == null) { error = "Give free: true or false."; return; }
+            bool all = (string)command["line"] == "all";
+            int number = all ? 0 : (int?)command["line"] ?? -1;
+            List<TransitLineData> lines = TrafficManager._.transitBusLineData.Where(line => all || line.allPathIndex == number).ToList();
+            if (lines.Count == 0) { error = "No such bus line. See transit.lines in state.json."; return; }
+            double before = lines.Sum(line => (double)line.Tickets);
+            bool quote = (bool?)command["quote"] ?? false;
+            List<bool> were = lines.Select(line => line.freeTickets).ToList();
+            foreach (TransitLineData line in lines) line.freeTickets = free.Value;
+            double after = lines.Sum(line => (double)line.Tickets);
+            for (int i = 0; i < lines.Count; i++)
+                if (quote) lines[i].freeTickets = were[i];
+                else tool.SetFreeTickets(lines[i], free.Value);
+            data["lines"] = lines.Count;
+            data["riders"] = lines.Sum(line => line.users);
+            data["tickets"] = new[] { Math.Round(before), Math.Round(after) };
+            data["monthly"] = Math.Round(after - before); // With the same riders
         }
 
         static double? Finite(float value) => float.IsNaN(value) || float.IsInfinity(value) ? (double?)null : Math.Round(value, 2);

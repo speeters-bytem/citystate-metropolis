@@ -32,17 +32,40 @@ Any language that can read and write JSON files will do. `send` in [bridge.py](.
 - Send one batch at a time. Wait for the results before you write the next.
 - The mod replaces its files while you may be reading them. Try again when a file is missing or locked for a moment.
 
+## The guide window
+
+When the player asks something, the mod exports the city and writes `question.json` in the exchange folder: `id`, `city`, `kind` (`next`, `here`, `done` or `question`), `text`, `at` (the point under the mouse, or `null`), `month`, `day` and `askedAtUtc`.
+
+The answer goes in `guide.json`, written to a temporary file first and then renamed:
+
+```json
+{
+  "id": "5b1f0c2ad9e4",
+  "city": "93cc8a3aa1214fdaa76a3b9f81d843d2",
+  "replyTo": "the id of the question",
+  "text": "Plant trees between the offices and the road.",
+  "marks": [{"at": [1040, -850], "label": "Trees here"}]
+}
+```
+
+`id` must be new for every answer. The mod shows at most 2,000 characters and 8 marks. `guide.py answer` does all this for you.
+
 ## Source files
 
 | File | Contents |
 |---|---|
 | `Bridge.cs` | The mod itself: options, reading commands, roads, taxes, terrain, exporting |
-| `Zoning.cs` | `zone` and `zone_row`, through the game's zoning tool |
+| `Zoning.cs` | `zone`, `zone_row` and `add_park`, through the game's zoning tool |
 | `Jobs.cs` | `change_road` and `save_city`, which take more than one frame |
 | `Traffic.cs` | Cars, load and queues per road, what people are doing, the traffic history and its warnings |
 | `Transit.cs` | Bus lines, through the game's line tool, stops that come back, and `rethink_trips` |
 | `Props.cs` | Trees, benches and other props |
 | `Junctions.cs` | Lights, signs and lanes |
+| `Roundabout.cs` | `set_roundabout`, through the game's roundabout tool |
+| `EditLot.cs` | `edit_lot` and `inspect_lot` |
+| `Greenery.cs` | Plazas, ponds, trees, and removing parks |
+| `Swap.cs` | `swap_jobs` |
+| `Guide.cs` | The guide window |
 | `Loading.cs` | Keeps shoppers at their shop while a city loads |
 | `Services.cs` | Expanding and funding service buildings, and their monthly cost |
 | `Forecast.cs` | The effect of a tax change, the outlook for power, water and waste, the goals for stars, and water depths |
@@ -55,6 +78,7 @@ Any language that can read and write JSON files will do. `send` in [bridge.py](.
 | `capacity.py` | Calculates how many cars a road can take. `Traffic.cs` uses the same numbers: change both together |
 | `homes_guard.py` | The check that `bridge.py` runs before it sends new homes |
 | `roadwatch.py` | Keeps a log of the traffic flow and warns about roads that slow down |
+| `guide.py` | Guidance mode: waits for questions from the game and answers them |
 | `mod.json` | The mod's name, version and id. The id also names the exchange folder, so do not change it |
 | `ClaudeBridge.csproj` | Build and install |
 
@@ -67,6 +91,7 @@ Building and changing roads, removing lots, and placing and removing props use `
 - **Changing a road** and **saving** call private methods of the game's road tool and save window. When one is missing, the command is refused with a message.
 - **Expanding a service** calls a private method of the game's building window. When it is missing, the command is refused with a message.
 - **Loading a city** changes the cars of shoppers in the game's own traffic data. When that fails, the city loads as the game does it.
+- **Roundabouts, plazas, ponds and editing a lot** use private parts of the game's own tools. When one is missing, the command is refused with a message.
 - **Signals and lanes** set the same data as the game's own editors.
 - **Exports** read many of the game's own fields. If one is renamed, the mod must be built again, and perhaps changed.
 

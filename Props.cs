@@ -53,7 +53,7 @@ namespace ClaudeBridge
         public static object Types() => PropsLibrary._.playerProps.Select((type, i) =>
         {
             Vector3 size = type.prefab != null && type.prefab.TryGetComponent(out MeshFilter filter) && filter.sharedMesh != null ? filter.sharedMesh.bounds.size : Vector3.zero;
-            return new { index = i, name = type.prefab == null ? null : type.prefab.name, size = new[] { Math.Round(size.x, 1), Math.Round(size.y, 1), Math.Round(size.z, 1) }, weight = Math.Round(type.Weight(), 2) };
+            return new { index = i, name = type.prefab == null ? null : type.prefab.name, size = new[] { Math.Round(size.x, 1), Math.Round(size.y, 1), Math.Round(size.z, 1) }, weight = Math.Round(type.Weight(), 2), parkKind = type.parkKind.ToString() };
         }).ToArray();
     }
 }

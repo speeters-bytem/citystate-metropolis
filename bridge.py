@@ -50,7 +50,8 @@ def read(name, attempts=20):
 
 
 # Commands that can tell their price without doing anything
-QUOTED = {"add_road", "remove_road", "change_road", "remove_lot", "zone", "zone_row", "expand_service", "add_bus_line", "set_tax"}
+QUOTED = {"add_road", "remove_road", "change_road", "remove_lot", "zone", "zone_row", "expand_service", "add_bus_line", "set_tax", "set_land_tax", "set_tickets", "set_school", "set_roundabout", "edit_lot",
+          "add_park", "remove_park", "add_plaza", "remove_plaza", "add_pond", "add_trees", "remove_trees"}
 BIG_CHANGE = 5      # So many roads and buildings taken down at once call for a save first
 
 
@@ -66,7 +67,8 @@ def needs(state, wanted):
 def is_big(commands):
     real = [c for c in commands if not c.get("quote")]
     return (sum(c.get("type") in ("remove_lot", "remove_road") for c in real) >= BIG_CHANGE
-            or any(c.get("type") == "change_road" and c.get("demolish") for c in real))
+            or any(c.get("type") in ("remove_park", "remove_trees") for c in real)
+            or any(c.get("type") in ("change_road", "set_roundabout") and c.get("demolish") for c in real))
 
 
 def save(name=None):

@@ -4,9 +4,9 @@
 
 ## Requirements
 
-- Citystate Metropolis on Windows. The mod was built and used with Early Access v1.2.
+- Citystate Metropolis on Windows. This version needs Early Access v2.0 or later. Version 0.13 was the last one for v1.2.
 - A .NET SDK. The project targets `netstandard2.1` and was built with SDK 10.
-- Python 3 for the client, tested with 3.14. No packages to install.
+- Python 3.10 or later for the client, tested with 3.14. No packages to install.
 
 [AGENTS.md](../AGENTS.md#1-install) has commands that install both and find the game folder.
 
@@ -42,11 +42,12 @@ In the game: Mods > Installed > Options.
 | Option | Default | Effect |
 |---|---|---|
 | Accept commands | on | Off: the mod still exports the city, but leaves `commands.json` alone |
+| Guide: ask the AI for advice in the game | on | The window that opens with G. You can choose another key in the game under Settings > Input. See [guidance mode](../GUIDE.md) |
 | Charge the city budget | on | Off: roads, lots, bus lines and demolition are free. A lot must still be affordable when it is zoned, because the game charges it first and the mod then gives the money back |
 | Pause when the money runs out | on | At the start of a month, pauses the game when the city loses money and the cash lasts less than three months. The reason is in `alarm` in `state.json`. It works even when "Accept commands" is off |
 | Warn before power, water or waste runs out | on | At the start of a month, shows a message when one of them is over its limit or soon will be. The warnings in the files stay |
 | Warn before a road jams | on | Shows a message when a road is jammed or close to it. The warnings in the files stay |
-| Prevent the jam after loading a city | on | See [loading a city](#loading-a-city) |
+| Help prevent the jam after loading a city | on | See [loading a city](#loading-a-city) |
 | Show the month and day | on | Shows the date at the top of the screen, with the same numbers as `state.json` |
 | Show coordinates and direction | on | Shows the coordinates under the mouse, and the direction the camera faces, at the top of the screen |
 | Move the camera to the work | on | Off: `look_at` commands leave the camera alone |
@@ -56,9 +57,9 @@ In the game: Mods > Installed > Options.
 
 The game saves everyone who is out shopping as "at home". While it loads, it puts about two thirds of those with a car on the road at random places, also in the middle of crossings. In a large city that can cause a jam within a game month.
 
-With "Prevent the jam after loading a city" on, the mod parks those cars at their shop before the first car moves. Each stays there for a random part of a normal visit, so they do not all leave together. Everyone else's trip stays as the game loaded it, and the save file does not change. `shoppersKeptInside` in `state.json` tells how many people it kept inside.
+With "Help prevent the jam after loading a city" on, the mod parks those cars at their shop before the first car moves. Each stays there for a random part of a normal visit, so they do not all leave together. Everyone else's trip stays as the game loaded it, and the save file does not change. `shoppersKeptInside` in `state.json` tells how many people it kept inside.
 
-It has been tested with one load of one large city, so it may not prevent every jam. Turn the option off to load a city as the game does; that works from the next load.
+It was tested with one load of one large city on game version 1.2, so it may not prevent every jam. Turn the option off to load a city as the game does; that works from the next load.
 
 ## Update
 
@@ -86,8 +87,10 @@ The exchange folder and the options are in `ModSettings\353d434897df4684885a6370
 | "This game version changed the zoning tool" | The mod needs an update for this version of the game |
 | "Nothing was sent. No new homes now" | The client found that the city is not ready. See [the check before new homes](CLIENT.md#the-check-before-new-homes) |
 | "This needs version 0.11 of the mod" | The installed mod is older than the scripts. Update the mod and restart the game |
+| The guide window says "No answer yet. Is the AI running and listening?" | An assistant must be running `python guide.py wait`. See [guidance mode](../GUIDE.md) |
+| `state.json` stays old on game version 2.0 | The mod is older than 0.15. Update it |
 | `flowMin` and `flowMean` are `null` | No traffic is running yet |
-| A traffic jam soon after loading a save | Update to version 0.13 and check that "Prevent the jam after loading a city" is on. See [loading a city](#loading-a-city) |
+| A traffic jam soon after loading a save | Update to version 0.13 and check that "Help prevent the jam after loading a city" is on. See [loading a city](#loading-a-city) |
 | The game pauses by itself at the start of a month | The city is running out of money. Read `alarm` in `state.json`, or turn off "Pause when the money runs out" |
 | The game no longer starts | Start it with the Steam launch option `--no-code-mods`, turn the mod off, then clear the option |
 

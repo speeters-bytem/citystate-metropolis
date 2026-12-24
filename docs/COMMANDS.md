@@ -18,9 +18,9 @@ The coordinates in the examples come from one city. Use your own.
 
 | Field | Works on | Effect |
 |---|---|---|
-| `allowLoan` | `add_road`, `change_road`, `remove_road`, `remove_lot`, `zone`, `zone_row`, `add_bus_line`, `add_props`, `expand_service` | `true` allows a price above the balance; the game then borrows. Without it the command is refused |
-| `quote` | `add_road`, `change_road`, `remove_road`, `remove_lot`, `zone`, `zone_row`, `add_bus_line`, `expand_service` | `true` reports the price and changes nothing. **Before version 0.11 the mod ignores this for `remove_road` and `remove_lot`, and demolishes**; `bridge.py` checks the version for you. For `set_tax` it reports the effect and changes nothing |
-| `maxCost` | `change_road`, `remove_road`, `remove_lot`, `zone`, `zone_row`, `expand_service` | Refuses a higher price |
+| `allowLoan` | `add_road`, `change_road`, `remove_road`, `set_roundabout`, `remove_lot`, `edit_lot`, `zone`, `zone_row`, `add_park`, `add_plaza`, `add_pond`, `add_trees`, `add_bus_line`, `add_props`, `expand_service` | `true` allows a price above the balance; the game then borrows. Without it the command is refused |
+| `quote` | `add_road`, `change_road`, `remove_road`, `set_roundabout`, `remove_lot`, `edit_lot`, `zone`, `zone_row`, `add_park`, `remove_park`, `add_plaza`, `remove_plaza`, `add_pond`, `add_trees`, `remove_trees`, `add_bus_line`, `expand_service` | `true` reports the price and changes nothing. **Before version 0.11 the mod ignores this for `remove_road` and `remove_lot`, and demolishes**; `bridge.py` checks the version for you. For `set_tax`, `set_land_tax`, `set_tickets` and `set_school` it reports the effect and changes nothing |
+| `maxCost` | `change_road`, `remove_road`, `set_roundabout`, `remove_lot`, `edit_lot`, `zone`, `zone_row`, `add_park`, `add_plaza`, `add_pond`, `add_trees`, `expand_service` | Refuses a higher price |
 
 The price of a road is estimated from its length for the loan check, and charged exactly after it is built.
 
@@ -37,7 +37,12 @@ A `quote` for a road or an expansion is refused when it costs more than the bala
 | | [`remove_props`](#remove_props) | [`remove_bus_line`](#remove_bus_line) | [`move_fund`](#move_fund) |
 | | [`expand_service`](#expand_service), [`set_funding`](#set_funding) | [`rethink_trips`](#rethink_trips) | [`repay_loan`](#repay_loan) |
 | | | | [`look_at`](#look_at), [`say`](#say) |
-| | | | [`save_city`](#save_city) |
+| | [`inspect_lot`](#inspect_lot), [`edit_lot`](#edit_lot) | [`set_roundabout`](#set_roundabout) | [`save_city`](#save_city) |
+| | [`add_park`](#add_park), [`remove_park`](#remove_park) | [`swap_jobs`](#swap_jobs) | [`set_land_tax`](#set_land_tax) |
+| | [`add_plaza`](#add_plaza), [`remove_plaza`](#remove_plaza) | [`set_tickets`](#set_tickets) | |
+| | [`add_pond`](#add_pond), [`remove_pond`](#remove_pond) | | |
+| | [`add_trees`](#add_trees), [`remove_trees`](#remove_trees) | | |
+| | [`set_school`](#set_school) | | |
 
 ## Roads
 
@@ -139,7 +144,7 @@ Zones one lot, along the free road side nearest to `at` and within 30 m of it. P
 | `classes` | no | A list of `low`, `middle` and `upper`. Businesses only have `middle` and `upper`. Does nothing for a service |
 | `quote`, `maxCost`, `allowLoan` | no | See [money](#rules-for-every-command) |
 
-Services in Early Access v1.2: `Elementary`, `HighSchool`, `University`, `Hospital`, `Police`, `Gas` (power), `Pump` (water), `Landfill`, `Recycling` and `Depot` (buses). `zoning.services` in `state.json` has the list for your version.
+Services in Early Access v2.0: `Elementary`, `HighSchool`, `PrivateElementary`, `PrivateHighSchool`, `University`, `Hospital`, `Police`, `Gas` (power), `Pump` (water), `Landfill`, `Recycling` and `Depot` (buses). `zoning.services` in `state.json` has the list for your version.
 
 ```json
 [
@@ -151,7 +156,7 @@ Services in Early Access v1.2: `Elementary`, `HighSchool`, `University`, `Hospit
 
 Returns `settings`, `roadPoint`, `lots` and `cost`. With `quote` it returns `quote` and `planned` instead of `lots`. For a service it also returns `jobs`, and `monthly`: what the building costs every month when all its jobs are filled.
 
-- Homes and businesses are built when there is demand. Services are built at once.
+- Homes and businesses are built when there is demand. Services are built at once, except private schools: those only get their land, and the school comes when the economy asks for it. A private elementary school needs 2,000 middle and high income residents in the city, a private high school 3,000.
 - The game picks the building, and may pick another one the next time. Set `maxCost` when the price matters.
 - `garage` works: a shop with 76 workers and no spaces of its own scored 100 on parking. Do not count on `parking`: in the one test, `"parking": 80` was accepted, but the shop got 8 spaces for 94 workers and scored 0.
 - The game may make a lot smaller to fit. The result has its real size.
@@ -174,9 +179,133 @@ Removes the lot with its center within 5 m of `at`. Use `center` from `lots.json
 [{"type": "remove_lot", "at": [718, -1062]}]
 ```
 
+### inspect_lot
+
+Shows how a lot is laid out. `at` is its center from `lots.json`.
+
+```json
+[{"type": "inspect_lot", "at": [718, -1062]}]
+```
+
+Returns `layout`: one text per row of cells, from the road side to the back, with a `legend` for the letters. Also `index`, `finished`, `floors`, `maxFloors`, `parking`, `garage`, `classes` and `color`.
+
+### edit_lot
+
+Changes a finished lot while its building stays, as the Edit option in the game does. The outer borders of the lot cannot change. Only its price has been tried in the game; it has not really been carried out yet. People who no longer fit move out.
+
+| Field | Meaning |
+|---|---|
+| `at` | The center of the lot. Required |
+| `footprint` | Percent of the lot under the building. The game then draws the whole lot again |
+| `parking`, `garage` | Percent of the game's parking slider, and `true` for parking under the building. The game draws the parking again |
+| `maxFloors`, `classes`, `color` | How high it may grow, which incomes it is for, and the number of a wall colour. The first two are not for services |
+| `paint` | A list of `{"cells": [[x, z], ...], "type": "Tree", "level": 2}`, with the cells of `inspect_lot`; z 0 is the road side. `level` is only for buildings: 2 is the full height, 1 and 0 are lower parts |
+| `allowLoss` | `true` accepts that fewer people fit. Without it such a change is refused |
+| `quote`, `maxCost`, `allowLoan` | See [money](#rules-for-every-command) |
+
+Types for `paint`: `Building`, `ParkingSlot`, `ParkingAccess`, `WalkingAccess`, `Prop`, `Tree` and `Free`. Drawn parking starts with a `ParkingAccess` cell at the road, and every next cell must touch it.
+
+```json
+[{"type": "edit_lot", "at": [718, -1062], "paint": [{"cells": [[0, 5], [1, 5]], "type": "Tree"}], "quote": true}]
+```
+
+Returns `places` (residents or jobs), `carSpaces`, `parkingScore` and `landscaping`, each as `[before, after]`, the new `layout`, and `quote` or `cost`.
+
 ## Parks
 
-A park is a group of props: trees, benches, planters, a playground. The game counts each one as nature for the homes within about 250 m.
+The game counts props as nature for the homes within about 250 m: trees, benches, planters, a playground. Game version 2.0 also has parks with a border, plazas and ponds. `greenery` in `state.json` has the names and numbers to choose from; see [greenery](DATA.md#greenery).
+
+### add_park
+
+Lays out a park beside a road, with paths, objects and trees designed by the game. Only its price has been tried in the game; it has not really been carried out yet.
+
+| Field | Required | Meaning |
+|---|---|---|
+| `at` | yes | A point beside the road, on the side of the park |
+| `style` | no | `Formal` (default), `Landscape` or `Blank` |
+| `width`, `depth` | no | Size in cells of 6 m, up to 40 |
+| `layout` | no | Any whole number. Each gives another design |
+| `quote`, `maxCost`, `allowLoan` | no | See [money](#rules-for-every-command) |
+
+```json
+[{"type": "add_park", "at": [1040, -850], "style": "Formal", "width": 12, "depth": 10, "quote": true}]
+```
+
+Returns `settings`, `upkeep` per month, and `quote`, or `cost` and `center`. The game cannot design a landscape park of some sizes; the command then says so, and another size works. What you place inside the border later counts for the park too.
+
+### remove_park
+
+Takes down the park at `at` with everything in it. The game pays back what it cost. With `quote` it only reports. Not tested in the game yet.
+
+```json
+[{"type": "remove_park", "at": [1040, -850], "quote": true}]
+```
+
+Returns `objects`, `score`, and `quote` or `cost`. Below zero means that the city gets money back.
+
+### add_plaza
+
+Paves a piece of ground. Only its price has been tried in the game; it has not really been carried out yet. Give an outline or a ready shape:
+
+| Field | Meaning |
+|---|---|
+| `points`, `curved` | At least three corners, and `true` to round the outline |
+| `at`, `shape`, `radius`, `turn` | The middle, a number from `greenery.plazaShapes`, 3 to 50 metres (default 12), and degrees |
+| `paving` | A number from `greenery.pavings`, default 0. Counting starts at 0 |
+| `quote`, `maxCost`, `allowLoan` | See [money](#rules-for-every-command) |
+
+```json
+[
+  {"type": "add_plaza", "points": [[1040, -700], [1060, -700], [1060, -680], [1040, -680]], "paving": 2, "quote": true},
+  {"type": "add_plaza", "at": [1040, -640], "shape": 4, "radius": 10, "quote": true}
+]
+```
+
+Returns `area` in square metres, `upkeep` per month, and `quote` or `cost`.
+
+### remove_plaza
+
+Takes away the plaza at `at`. With `quote` it only reports the price. Not tested in the game yet.
+
+```json
+[{"type": "remove_plaza", "at": [1050, -690]}]
+```
+
+### add_pond
+
+Fills the hollow around `at` with water, up to its lowest rim. It is refused on a slope. No pond has been made with it yet.
+
+```json
+[{"type": "add_pond", "at": [1200, -400], "quote": true}]
+```
+
+Costs 500, plus 150 x the wage index per month. Returns `position`, `level`, `area`, `upkeep` and `lotsFlooded`. When the water would reach lots, it is refused unless you set `"allowFlood": true`. It takes `quote`, `maxCost` and `allowLoan`.
+
+### remove_pond
+
+Takes the pond away. `at` must be within 5 m of a place from `greenery.ponds` in `state.json`. Not tested in the game yet.
+
+```json
+[{"type": "remove_pond", "at": [1200, -400]}]
+```
+
+### add_trees
+
+Plants single trees, 5 each and at most one per 4 m. `species` is a name from `greenery.trees`, and `points` has up to 500 places. Only its price has been tried in the game; it has not really been carried out yet.
+
+```json
+[{"type": "add_trees", "species": "Pine", "points": [[1040, -700], [1046, -700]], "quote": true}]
+```
+
+Returns `trees`, `blocked` (places that were taken) and `quote` or `cost`. It takes `quote`, `maxCost` and `allowLoan`.
+
+### remove_trees
+
+Removes **every** tree within `radius` metres of `at`, also those that were there from the start. `radius` is 2 by default and at most 100. It is free, but the trees do not come back: ask with `quote` first, which counts them. Not tested in the game yet.
+
+```json
+[{"type": "remove_trees", "at": [1043, -692], "radius": 10, "quote": true}]
+```
 
 ### add_props
 
@@ -206,7 +335,7 @@ Removes **every** placed prop within `radius` metres of `at`, also those the pla
 
 ## Services
 
-Both commands need a service building with its center within 5 m of `at`. Use `center` from `lots.json`, which also has the `capacity`, `monthlyCost` and `funding` of each service building.
+These commands need a service building with its center within 5 m of `at`. Use `center` from `lots.json`, which also has the `capacity`, `monthlyCost` and `funding` of each service building.
 
 ### expand_service
 
@@ -240,6 +369,16 @@ Sets the funding slider of one service building. Cost and quality both follow it
 
 Returns `was`, and `monthly`: what the building costs per month now.
 
+### set_school
+
+Sets how a private school is paid. `mode` is `taxed` (it pays taxes), `exempt` (no taxes, better teaching) or `vouchers` (the city pays for it, and a third of its places is for low incomes). Not tested in the game yet.
+
+```json
+[{"type": "set_school", "at": [1396, -447], "mode": "vouchers", "quote": true}]
+```
+
+Returns `was`, and `monthly`: what the change does to the city's balance. With `quote` it only reports.
+
 ## Junctions
 
 These commands need a real junction. A road end, a bend or a highway junction is refused. The game saves the settings with the city.
@@ -268,6 +407,31 @@ Give one of these:
 ```
 
 Returns the [`junction`](DATA.md#junction-signals) as it is afterwards.
+
+### set_roundabout
+
+Turns a junction of streets on the ground into a roundabout, or a dead end into a turning circle. Not possible on highways, ramps, bridges and in tunnels. A roundabout has no lights or signs.
+
+| Field | Required | Meaning |
+|---|---|---|
+| `at` | yes | The junction, within 3 m |
+| `diameter` | no | Metres. Default: the smallest that fits |
+| `remove` | no | `true` turns a roundabout back into a junction |
+| `demolish` | no | `true` takes down buildings in the way. Without it the command is refused when there are any |
+| `quote`, `maxCost`, `allowLoan` | no | See [money](#rules-for-every-command) |
+
+```json
+[{"type": "set_roundabout", "at": [1580, -630], "quote": true}]
+```
+
+| Result | Meaning |
+|---|---|
+| `diameter`, `lanes`, `diameters` | Its size and lanes, and the smallest and largest size that is possible |
+| `demolishes`, `residents`, `workers`, `otherObjects`, `demolitionCost` | What has to go, and the part of the price for that |
+| `quote`, or `cost` and `roundabout` | The price, demolition included, and whether it is a roundabout now |
+| `busLinesLost` | Bus lines that the game deleted |
+
+One roundabout has been built in the game: 42 m across with 2 lanes, for 417. `remove` and `demolish` have not been tested yet.
 
 ### inspect_junction
 
@@ -323,12 +487,15 @@ Returns `line` (its number), `price`, `length`, `stops` and `roads`. A quote ret
 
 ### rethink_trips
 
-People choose between car and bus when they start a job, and then rarely think about it again. This command asks people who are at home now to choose again, using the game's own method. Use it after adding a bus line.
+People choose between car and bus when they start a job, and then rarely think about it again. This command asks people who are at home now to choose again, using the game's own method. Use it after adding a bus line. Everyone keeps the moment they leave.
+
+**Before version 0.14**, the people asked waited another 6 to 12 months at home, and then left in a wave. In 0.14 only `all` prevented that.
 
 | Field | Meaning |
 |---|---|
 | `max` | How many people to ask in this command, 1 to 1000. Default 200, because each one costs the game some work |
 | `from` | Where to start in the list of people: the `next` of the previous result. Default 0 |
+| `all` | `true` also asks people without a bus stop near home and work. They get a new route around slow roads, and the game may give them another job |
 
 ```json
 [{"type": "rethink_trips", "max": 200, "from": 1400}]
@@ -342,8 +509,37 @@ People choose between car and bus when they start a job, and then rarely think a
 | `busyNow` | They could, but are not at home now. Try again later |
 | `next`, `people` | Where the command stopped, and the length of the list. Repeat with `from` until `next` equals `people` |
 | `stops` | Bus stops in the city |
+| `changedJob`, `jobFartherAway` | With `all`: people who got another job, and those whose new job is farther away |
+| `startedDriving`, `stoppedDriving` | With `all`: people who changed to or from the car |
+| `metresToWorkBefore`, `metresToWorkAfter` | With `all`: average distance to work in a straight line, of those who were asked |
 
 The counts cover the part of the list this command went through. `send` does not print them; read `results.json`.
+
+### swap_jobs
+
+Lets two drivers swap jobs when that brings them closer to work together. The game does not do this by itself. Only people who are at home now, with the same income group, as many workers, and workplaces of the same productivity level, so no workplace loses workers. They keep the moment they leave.
+
+| Field | Meaning |
+|---|---|
+| `max` | Swaps in this command, 1 to 500. Default 100. The longest trips come first |
+| `metres` | How much closer both together must get, at least 50. Default 200 |
+| `farther` | How much farther away one of the two may get. Default 100 |
+
+```json
+[{"type": "swap_jobs", "max": 200}]
+```
+
+Returns `swaps`, `atHomeNow` (people who could swap), `noRoute`, `drivers`, and `metresToWorkBefore` and `metresToWorkAfter`: the average distance to work of all drivers, in a straight line. Repeat it later, when other people are at home. It worked on game version 1.2 and has not been tested on 2.0 yet.
+
+### set_tickets
+
+Makes the tickets of a bus line free, or not. `line` is a number from `transit.lines`, or `"all"`. People count free tickets as a trip that is two minutes shorter. Only the effect has been asked for in the game; it has not really been changed yet.
+
+```json
+[{"type": "set_tickets", "line": "all", "free": true, "quote": true}]
+```
+
+Returns `lines`, `riders`, `tickets` (income per month, `[before, after]`) and `monthly`, the difference with the same riders. With `quote` it only reports.
 
 ## Other
 
@@ -354,7 +550,7 @@ Sets the tax rate of one group.
 | Field | Meaning |
 |---|---|
 | `estate` | A group from `estates` in `state.json`, such as `MC`. See [building types](DATA.md#building-types) |
-| `rate` | Percent, 0 to 45 in Early Access v1.2 |
+| `rate` | Percent, 0 to 45 |
 | `quote` | `true` only reports the effect. **Before version 0.10 the mod ignores this and sets the rate** |
 
 ```json
@@ -372,7 +568,17 @@ Returns `was` and `rate`, or `quotedRate` with `quote`, and a forecast made with
 | `middleAndHigh` | Percent of residents whose home can be middle or high income, `[before, after]`. The city follows slowly |
 | `jobsWanted` | Change in the jobs that a business group wants. Only for shops, offices and industry |
 
-The forecast looks at one change at a time and leaves out people who move in or out. A result without these fields means that the forecast failed; the tax itself still works. The forecast was compared with one real change: low-income tax from 18% to 16% in a city of 32,900 residents. It said 4,472 a month less, with 5,365 left; the months after showed 3,644 to 4,601. Size and direction fit, but other costs changed at the same time.
+The forecast looks at one change at a time and leaves out people who move in or out. A result without these fields means that the forecast failed; the tax itself still works. The forecast was compared with one real change: low-income tax from 18% to 16% in a city of 32,900 residents. It said 4,472 a month less, with 5,365 left; the months after showed 3,644 to 4,601. Size and direction fit, but other costs changed at the same time. In a second comparison the forecast was 6,131 less, and 6,130 was measured. Both were on game version 1.2; the forecast was adapted to 2.0 and has not been compared there yet.
+
+### set_land_tax
+
+Sets the land tax: what every occupied lot pays per month for each of its cells of 6 m. `rate` is 0 to 1, in steps of 0.1. The game's own is 0.5. Only the forecast has been asked for in the game; the tax has not really been changed yet.
+
+```json
+[{"type": "set_land_tax", "rate": 0.4, "quote": true}]
+```
+
+Returns `was`, `rate` or `quotedRate`, and the same forecast as [`set_tax`](#set_tax).
 
 ### set_speed
 

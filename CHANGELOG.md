@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.17 (2026-12-24)
+
+**This version needs game version 2.0 or later.** It also brings versions 0.14 to 0.16, which were not published here on their own.
+
+**Guidance mode**
+
+- Press G in the game to ask an AI assistant what to do next, what to do at the place under the mouse, or a question of your own. The answer appears in the same window, with spots marked on the ground, and you build it yourself. It works with "Accept commands" off. An assistant must be running `python guide.py wait`. See [GUIDE.md](GUIDE.md). This has worked in the game. The option "Guide: ask the AI for advice in the game" turns it off.
+
+**For game version 2.0**
+
+- Reading the city, saving and the sovereign fund have worked on 2.0. Earlier versions of the mod cannot export a city there.
+- `set_roundabout` turns a junction into a roundabout, or a dead end into a turning circle. One roundabout has been built in the game, in place of traffic lights. Whether it improves traffic is not known yet. **Turning one back, and one with buildings in the way, are not tested yet.**
+- `set_land_tax`, with a forecast. `set_tickets` makes bus lines free. `set_school` sets how a private school is paid. `zone` takes `PrivateElementary` and `PrivateHighSchool`. Bus streets have `busStreet` in `roadStyles`. **Not really carried out in the game yet:** asking for the price or effect works for `set_land_tax`, `set_tickets` and zoning a private school. `set_school` and building a bus street have not been tried at all.
+- `edit_lot` changes the building, parking, height limit, classes or colour of a finished lot while its building stays, and `inspect_lot` shows its layout. **`edit_lot` has only been tried with `quote`.**
+- `add_park`, `add_plaza`, `add_pond` and `add_trees`, and a command to remove each. **None of these has really been carried out yet.** Prices worked for parks, plazas and trees. A pond has only been refused, on a slope.
+- Zoning new offices has worked on 2.0. `set_tax` and `change_road` worked on 1.2. **On 2.0 only their price or forecast has been tried.**
+- `state.json`: `greenery`, `landTax` and `landTaxIncome`, `tickets` and `freeTickets` per bus line, `roundabout` per junction, `busStreet` per road style and `parkKind` per prop. `lots.json`: `schoolMode`, `tiles`, `landTax` and `landTaxPoints`.
+
+**Traffic**
+
+- `swap_jobs` lets two drivers swap jobs when both together live closer to work. On game version 1.2, 2,843 swaps took the average distance to work from 1,069 to 972 metres. **Not tested on 2.0 yet.**
+- `rethink_trips` takes `all`, which gives everyone who is at home a new route. People now always keep the moment they leave, so the command no longer sends them out in a wave.
+
+**Other**
+
+- The forecast for the low-income tax was right in a second comparison, on 1.2: 6,131 a month less forecast, 6,130 measured.
+- The option for loading a city is now called "Help prevent the jam after loading a city".
+- Best practices: a chapter about game version 2.0, and lessons on signs, job distance, land tax and the fifth star.
+
 ## 0.13 (2026-12-23)
 
 - **The mod now changes what happens when you load a city.** The game puts many people who are out shopping back on the road while it loads, which can jam a large city. The mod keeps their cars parked at the shop. The option "Prevent the jam after loading a city" turns this off. **Tested with one load of one large city:** 3,151 people were driving afterwards, against about 6,000 after an earlier load of the same save, and no roads were locked, against 24. See [loading a city](docs/SETUP.md#loading-a-city).

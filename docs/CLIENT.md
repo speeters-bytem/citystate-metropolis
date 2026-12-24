@@ -54,7 +54,7 @@ Without `stopOnError`, a refused command is reported and the next one still runs
 
 `price` turns every command that has a price into a quote and sends those. It reports the price of each, the total, and how many residents and workers lose their place. Commands without a price are listed at the end.
 
-`send` makes a new save first when a plan has five or more `remove_road` and `remove_lot` commands together, or a `change_road` with `demolish`. It does this at most once per game month, and stops when the save fails. `--no-save` skips it. A save takes tens of megabytes; delete old ones in the game.
+`send` makes a new save first when a plan has five or more `remove_road` and `remove_lot` commands together, a `change_road` or `set_roundabout` with `demolish`, or a `remove_park` or `remove_trees`. It does this at most once per game month, and stops when the save fails. `--no-save` skips it. A save takes tens of megabytes; delete old ones in the game.
 
 `price`, `save`, `traffic` and `history` need version 0.11 of the mod.
 
@@ -79,6 +79,21 @@ The first line has the status, how many commands were done and refused, and the 
 It does not print everything. The price of a bus line quote and the results of `inspect_junction`, `rethink_trips`, `expand_service`, `set_funding` and the park commands are only in `results.json`, in the folder that `path` shows.
 
 The exit code is 0 when every command was done. It is 1 when something was refused, or when the batch did not finish.
+
+## Guidance mode with guide.py
+
+`guide.py` is for an assistant that advises while the player builds. [GUIDE.md](../GUIDE.md) has the way of working. Only `show` sends a command to the game, and that one only moves the camera.
+
+| Command | What it does |
+|---|---|
+| `python guide.py wait` | Waits until the player asks something in the game, then prints the question and the state of the city |
+| `python guide.py answer "text"` | Answers in the game. Add `--at X Z "label"` to mark a spot, up to 8 times, and `--step "the advice in one line"` to remember the city for a later check |
+| `python guide.py look` | How the city is doing, what is weak, and what is near the mouse |
+| `python guide.py start "the advice"` | Remembers the city as it is now |
+| `python guide.py check` | What changed since then |
+| `python guide.py show X Z "text"` | Moves the camera there with a caption. Needs "Accept commands" |
+
+It keeps `guide-step.json` and `guide-asked.json` next to the script.
 
 ## Finding problems with check.py
 

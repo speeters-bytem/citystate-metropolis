@@ -53,7 +53,7 @@ The game's city scores, from 0 to 100, higher is better: `QoL` (quality of life)
 
 ### budget
 
-`balance`, `monthlyCashFlow`, `totalTaxRevenue`, `totalExpenses`, `roadsUpkeep`, `debtTotal`, `fund` (the sovereign fund), `wageIndex` (service costs are multiplied by it), `gdp` and `inflationRate` (percent).
+`balance`, `monthlyCashFlow`, `totalTaxRevenue`, `totalExpenses`, `roadsUpkeep`, `debtTotal`, `fund` (the sovereign fund), `landTax` (per cell of 6 m per month) and `landTaxIncome`, `wageIndex` (service costs are multiplied by it), `gdp` and `inflationRate` (percent).
 
 ### estates
 
@@ -134,6 +134,7 @@ What everyone with a trip does at `trafficTick`, one for each household that tra
 | `buses`, `wanted` | Buses on the line, and how many the game thinks it needs |
 | `stops`, `length` | Number of stops, and length in metres |
 | `speed`, `cost`, `costPerUser` | The game's average speed, total cost and cost per passenger |
+| `tickets`, `freeTickets` | Income from tickets per month, and whether they are free |
 
 ### propTypes
 
@@ -143,11 +144,34 @@ The props that [`add_props`](COMMANDS.md#add_props) can place.
 |---|---|
 | `index`, `name` | Either one works as `prop` |
 | `size` | Width, height and depth in metres |
+| `parkKind` | What it counts as in a park: `Seat`, `Light`, `Greenery`, `Monument` or `Water` |
 | `weight` | How much it counts as nature, and how much upkeep it needs. Bigger props have a higher weight |
 
-Some names in Early Access v1.2: `ConcreteBench`, `PicnicTable`, `Playground`, `GazeboA`, `BambooSquare`, `Filler_PlantsA`.
+Some names: `ConcreteBench`, `PicnicTable`, `Playground`, `GazeboA`, `BambooSquare`, `Filler_PlantsA`.
 
 `parksUpkeep`, next to `propTypes`, is what all props cost per month.
+
+### greenery
+
+| Field | Meaning |
+|---|---|
+| `styles` | Styles for [`add_park`](COMMANDS.md#add_park) |
+| `pavings`, `plazaShapes` | Choices for [`add_plaza`](COMMANDS.md#add_plaza), by their place in the list. The first is number 0. Shapes 0 and 1 are for an outline of your own |
+| `trees` | Names for [`add_trees`](COMMANDS.md#add_trees) |
+| `ponds` | Places `[x, z]` of the ponds that were made |
+| `parks` | One entry per park |
+
+Each park has:
+
+| Field | Meaning |
+|---|---|
+| `index`, `center` | Its number, which can change, and its middle `[x, z]` |
+| `bordered` | `true` for a park with a border, `false` for loose objects that the game counts as a park |
+| `score`, `potential` | The game's score for it, and what it could reach |
+| `have`, `wanted` | What it has and what its size asks for, per kind: seats, lights, greenery, monuments and water |
+| `visits`, `visitsWanted` | Visitors, and how many it needs |
+| `entrances`, `entrancesWanted`, `deadEnds` | Its entrances and paths |
+| `variety`, `treeShare`, `objects`, `upkeep` | Variety of objects, share of trees, number of objects, and cost per month |
 
 ### zoning
 
@@ -165,11 +189,12 @@ Some names in Early Access v1.2: `ConcreteBench`, `PicnicTable`, `Playground`, `
 |---|---|
 | `width`, `style` | The values for `add_road` |
 | `lanes` | `Default` (two-way), `Grass` (two-way with a grass median), `OneWay` or `Walkway` |
+| `busStreet` | `true` for a street that only buses may use |
 | `sidewalk` | `Wide`, `Grass`, `Tree`, `Parking`, `ExtraLane`, `CyclesLane`, `BusLane` or `Highspeed` |
 | `offsets`, `uses` | Per lane slot 0 to 9: metres from the centre line, and who uses it. An offset of -100 means the slot is empty |
 | `costPerMetre`, `upkeepPerMetre` | Price to build, and price per month |
 
-Some common styles in Early Access v1.2:
+Some common styles, the same in Early Access v1.2 and v2.0:
 
 | Width | Style | Kind | Cost per metre |
 |---|---|---|---|
@@ -190,6 +215,7 @@ Some common styles in Early Access v1.2:
 | `center` | Position |
 | `roads` | Indexes of its roads |
 | `bridge`, `tunnel` | Whether it is on a bridge or in a tunnel |
+| `roundabout` | `diameter` in metres and `lanes`, or `null` for an ordinary junction |
 | `signals` | See below. `null` where there is nothing to set |
 
 ### Junction signals
@@ -265,6 +291,9 @@ A jammed road lets few new cars in, so its `load` drops: look at `queue`, `block
 | `parking`, `carSpaces`, `carShare` | How well its parking meets the need, from 0 to 100; its own spaces; the share of its people who come by car, from 0 to 1 |
 | `context` | The socio-economic context of a school, from the incomes of the homes that use it. `null` for other lots |
 | `monthlyCost`, `funding` | What a service building costs per month, and its funding in percent. `null` for other lots |
+| `schoolMode` | How a private school is paid: `taxed`, `exempt` or `vouchers`. `null` for other lots |
+| `tiles`, `landTax` | Cells of the lot, and the land tax it pays per month |
+| `landTaxPoints` | How the lot feels the land tax: as this many extra points of its own tax rate. Below zero at a low land tax |
 | `floors`, `cells` | Height, and `[width, depth]` in cells of 6 m |
 | `road` | Index of the road it is reached by |
 | `landValue`, `airQuality`, `quietness`, `security`, `qualityOfLife`, `commute`, `shopsNearby`, `productivity`, `health`, `education`, `nature`, `environment` | The game's values for this lot. Higher is better |

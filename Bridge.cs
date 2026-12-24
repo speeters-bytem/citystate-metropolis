@@ -19,17 +19,20 @@ namespace ClaudeBridge
 {
     public class BridgeMod : SGCodeMod
     {
-        public const string Version = "0.13"; // As in mod.json. Scripts ask for it before they use what an older mod would misread
+        public const string Version = "0.17"; // As in mod.json. Scripts ask for it before they use what an older mod would misread
 
         [Serializable]
-        public class Settings { public bool acceptCommands = true; public bool chargeBudget = true; public bool pauseWhenBroke = true; public bool showPosition = true; public bool showDate = true; public bool followWork = true; public bool showCaptions = true; public bool warnUtilities = true; public bool warnTraffic = true; public bool calmLoad = true; }
+        public class Settings { public bool acceptCommands = true; public bool chargeBudget = true; public bool pauseWhenBroke = true; public bool showPosition = true; public bool showDate = true; public bool followWork = true; public bool showCaptions = true; public bool warnUtilities = true; public bool warnTraffic = true; public bool calmLoad = true; public bool guide = true; }
 
         public Settings settings;
         BridgeRunner runner;
+        SGModKey guideKey;
 
         public override void OnLoad()
         {
             settings = SGModSettings.Load<Settings>(this);
+            try { guideKey = SGModAPI.RegisterKey(this, "guide", "Claude Bridge: ask the guide", KeyCode.G); }
+            catch (Exception exception) { LogError("The guide window is off, the rest works: " + exception); }
             try { Harmony.PatchAll(typeof(BridgeMod).Assembly); ZoningJob.patched = true; }
             catch (Exception exception) { LogError("Zoning is off, the rest works: " + exception); }
             SGModAPI.DayPassed += () => { if (runner != null) runner.RequestExport(false); };
@@ -50,6 +53,7 @@ namespace ClaudeBridge
             runner = new GameObject("Claude Bridge").AddComponent<BridgeRunner>();
             runner.gameObject.AddComponent<ScreenText>().settings = settings;
             runner.Init(this, Path.Combine(SettingsFolder, "bridge"));
+            if (guideKey != null) runner.gameObject.AddComponent<Guide>().Init(this, runner, guideKey);
         }
 
         public override void OnCityReady(bool loadedFromSave)
@@ -71,11 +75,12 @@ namespace ClaudeBridge
         {
             ui.AddHeader("Claude Bridge");
             ui.AddToggle("Accept commands", settings.acceptCommands, on => { settings.acceptCommands = on; SGModSettings.Save(this, settings); });
+            ui.AddToggle("Guide: ask the AI for advice in the game", settings.guide, on => { settings.guide = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Charge the city budget", settings.chargeBudget, on => { settings.chargeBudget = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Pause when the money runs out", settings.pauseWhenBroke, on => { settings.pauseWhenBroke = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Warn before power, water or waste runs out", settings.warnUtilities, on => { settings.warnUtilities = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Warn before a road jams", settings.warnTraffic, on => { settings.warnTraffic = on; SGModSettings.Save(this, settings); });
-            ui.AddToggle("Prevent the jam after loading a city", settings.calmLoad, on => { settings.calmLoad = on; SGModSettings.Save(this, settings); });
+            ui.AddToggle("Help prevent the jam after loading a city", settings.calmLoad, on => { settings.calmLoad = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Show the month and day", settings.showDate, on => { settings.showDate = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Show coordinates and direction", settings.showPosition, on => { settings.showPosition = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Move the camera to the work", settings.followWork, on => { settings.followWork = on; SGModSettings.Save(this, settings); });
@@ -95,7 +100,7 @@ namespace ClaudeBridge
         public string folder;
         BridgeMod mod;
         bool ready;
-        string city;                        // New for every loaded city: commands planned for another one are refused
+        public string city;                 // New for every loaded city: commands planned for another one are refused
         float nextPoll;
 
         bool exportWanted, exportLots;
@@ -103,7 +108,7 @@ namespace ClaudeBridge
         int exportWait;
         float[] flowMin = new float[0], flowMean = new float[0];
 
-        static readonly HashSet<string> silent = new HashSet<string> { "look_at", "say", "probe", "export", "inspect_junction", "set_speed", "rethink_trips" };
+        static readonly HashSet<string> silent = new HashSet<string> { "look_at", "say", "probe", "export", "inspect_junction", "inspect_lot", "set_speed", "rethink_trips", "swap_jobs" };
 
         string batchId;                     // null: no batch running
         JArray commands;
@@ -295,15 +300,30 @@ namespace ClaudeBridge
                 case "move_junction": MoveJunction(command, out error); break;
                 case "set_road_curve": SetCurve(command, out error); break;
                 case "zone": StartZoning(command, data, false, out error); break;
+                case "add_park": StartZoning(command, data, false, out error); break;
+                case "remove_park": GameCharged(Greenery.RemovePark(command, Point(command["at"], "at", 0), data, out error), data); break;
+                case "add_plaza": GameCharged(Greenery.AddPlaza(command, (token, name) => Point(token, name, 0), MayBorrow(command), data, out error), data); break;
+                case "remove_plaza": GameCharged(Greenery.RemovePlaza(command, Point(command["at"], "at", 0), data, out error), data); break;
+                case "add_pond": GameCharged(Greenery.AddPond(command, Point(command["at"], "at", 0), MayBorrow(command), data, out error), data); break;
+                case "remove_pond": Greenery.RemovePond(Point(command["at"], "at", 0), out error); break;
+                case "add_trees": GameCharged(Greenery.AddTrees(command, (token, name) => Point(token, name, 0), MayBorrow(command), data, out error), data); break;
+                case "remove_trees": Greenery.RemoveTrees(command, Point(command["at"], "at", 0), Mathf.Clamp((float?)command["radius"] ?? 2, 0, 100), data, out error); break;
                 case "zone_row": StartZoning(command, data, true, out error); break;
                 case "remove_lot": RemoveLot(command, data, out error); break;
                 case "set_tax": SetTax(command, data, out error); break;
+                case "edit_lot": error = null; Begin(new EditLotJob(command, data, LotAt(command))); break;
+                case "inspect_lot": EditLotJob.Inspect(LotAt(command), data, out error); break;
+                case "set_land_tax": SetLandTax(command, data, out error); break;
+                case "set_tickets": Transit.SetTickets(command, data, out error); break;
+                case "set_school": Services.SetSchool(LotAt(command), command, data, out error); break;
+                case "set_roundabout": error = null; Begin(new RoundaboutJob(command, data, Anchor(command["at"], "at"), !mod.settings.chargeBudget || ((bool?)command["allowLoan"] ?? false))); break;
                 case "set_speed": Money.SetSpeed(command, data, out error); break;
                 case "move_fund": Money.MoveFund(command, data, out error); break;
                 case "repay_loan": Money.Repay(command, data, out error); break;
                 case "expand_service": Services.Expand(LotAt(command), command, Budget._.balance, !mod.settings.chargeBudget || ((bool?)command["allowLoan"] ?? false), data, out error); if (error == null && data.ContainsKey("built")) { spent += (double)data["price"]; data["cost"] = data["price"]; } break;
                 case "set_funding": Services.SetFunding(LotAt(command), command, data, out error); break;
                 case "add_bus_line": AddBusLine(command, data, out error); break;
+                case "swap_jobs": Swap.Run(command, data, out error); break;
                 case "rethink_trips": Transit.RethinkTrips(command, data, out error); break;
                 case "remove_bus_line": Transit.RemoveLine(command, out error); break;
                 case "add_props": AddProps(command, data, out error); break;
@@ -444,6 +464,8 @@ namespace ClaudeBridge
             SGModEdit.Commit();
         }
 
+        bool MayBorrow(JObject command) => !mod.settings.chargeBudget || ((bool?)command["allowLoan"] ?? false);
+
         void StartZoning(JObject command, Dictionary<string, object> data, bool row, out string error)
         {
             error = null;
@@ -479,6 +501,11 @@ namespace ClaudeBridge
         }
 
         // The game has charged it itself: give it back when the player doesn't want charges
+        void GameCharged(double cost, Dictionary<string, object> data)
+        {
+            if (cost != 0) ChargeJob(cost, data);
+        }
+
         void ChargeJob(double cost, Dictionary<string, object> data)
         {
             data["cost"] = Math.Round(cost, 2);
@@ -569,6 +596,20 @@ namespace ClaudeBridge
             estate.taxRate = rate.Value;
             data["rate"] = R(estate.taxRate);
             News._.CountTaxChange();
+        }
+
+        // As the budget panel: what every occupied lot pays a month for each of its cells
+        void SetLandTax(JObject command, Dictionary<string, object> data, out string error)
+        {
+            float? rate = (float?)command["rate"];
+            if (!(rate >= 0 && rate <= 1)) { error = "rate must be 0 to 1. The game's own is " + Budget.LandTaxDefault + "."; return; }
+            float wanted = Mathf.Round(rate.Value * 10) / 10; // The steps of the game's buttons
+            data["was"] = R(Budget._.landTax);
+            City.Try("land tax forecast", () => { Taxes.ForecastLand(wanted, data); return true; });
+            error = null;
+            if ((bool?)command["quote"] ?? false) { data["quotedRate"] = R(wanted); return; }
+            Budget._.landTax = wanted;
+            data["rate"] = R(wanted);
         }
 
         // Terrain heights, and on request water depths, on a grid: rows of increasing z, each of increasing x
@@ -724,14 +765,14 @@ namespace ClaudeBridge
             List<object> junctions = new List<object>();
             for (int i = 0; i < SGModEdit.JunctionSlots; i++)
                 if (SGModEdit.TryGetJunction(i, out SGModEdit.Junction junction))
-                    junctions.Add(new { index = i, center = V(junction.center), roads = (int[])junction.roads.Clone(), junction.bridge, junction.tunnel, signals = Junctions.Describe(i) });
+                    junctions.Add(new { index = i, center = V(junction.center), roads = (int[])junction.roads.Clone(), junction.bridge, junction.tunnel, roundabout = City.Try("roundabouts", () => RoundaboutJob.Describe(i)), signals = City.Try("signals", () => Junctions.Describe(i)) });
 
             List<object> styles = new List<object>();
             foreach (int width in new[] { 6, 12, 18, 24 })
             {
                 RoadMesh[] meshes = Assets._.RoadMeshes(width);
                 for (int i = 0; i < meshes.Length; i++)
-                    styles.Add(new { width, style = i, lanes = meshes[i].laneType.ToString(), sidewalk = meshes[i].sidewalkType.ToString(), offsets = meshes[i].lanesOffset, uses = meshes[i].lanesCommute.Select(use => use.ToString()).ToArray(), costPerMetre = R((float)(UpkeepRate(width, i) * Budget.ROAD_COST)), upkeepPerMetre = Math.Round(UpkeepRate(width, i), 3) });
+                    styles.Add(new { width, style = i, lanes = meshes[i].laneType.ToString(), meshes[i].busStreet, sidewalk = meshes[i].sidewalkType.ToString(), offsets = meshes[i].lanesOffset, uses = meshes[i].lanesCommute.Select(use => use.ToString()).ToArray(), costPerMetre = R((float)(UpkeepRate(width, i) * Budget.ROAD_COST)), upkeepPerMetre = Math.Round(UpkeepRate(width, i), 3) });
             }
 
             List<object> terrains = new List<object>();
@@ -754,19 +795,19 @@ namespace ClaudeBridge
                 scores = new[] { Indicator.QoL, Indicator.LandValue, Indicator.Traffic, Indicator.Commute, Indicator.Health, Indicator.Education, Indicator.Employment, Indicator.Productivity, Indicator.Security, Indicator.Pollution, Indicator.Wealth }
                     .ToDictionary(indicator => indicator.ToString(), indicator => N(World.GetIndicator(indicator))),
                 speed = MainInterface._.gameSpeed, alarm = Money.alarm,
-                budget = new { fund = budget.reservesTotal, wageIndex = N(budget.WageIndex()), roadsUpkeep = budget.roadsUpkeep, budget.balance, budget.monthlyCashFlow, budget.totalTaxRevenue, budget.totalExpenses, budget.debtTotal, budget.gdp, budget.inflationRate },
+                budget = new { fund = budget.reservesTotal, wageIndex = N(budget.WageIndex()), roadsUpkeep = budget.roadsUpkeep, landTax = R(budget.landTax), landTaxIncome = Math.Round(budget.landTaxIncome), budget.balance, budget.monthlyCashFlow, budget.totalTaxRevenue, budget.totalExpenses, budget.debtTotal, budget.gdp, budget.inflationRate },
                 estates = world.estateManager.estates.Where(estate => estate.maxDemand != 0 || estate.population != 0).Select(estate => new
                 {
                     type = estate.estate.ToString(), estate.demand, estate.maxDemand, estate.population, estate.taxRate, estate.taxIncome, taxPoint = taxBases == null ? (double?)null : Math.Round(taxBases[(int)estate.estate] / 100, 1), estate.expenses
                 }).ToArray(),
                 utilities = new { power = N(MainInterface._.powerLoad), water = N(MainInterface._.waterLoad), waste = N(MainInterface._.wasteLoad) },
                 utilityForecast = City.Try("utility forecast", Utilities.Export), warnings = Warnings(), milestones = City.Try("milestones", Milestones.Export),
-                transit = Transit.Export(), propTypes = Props.Types(), parksUpkeep = budget.parksUpkeep,
+                transit = City.Try("bus lines", Transit.Export), propTypes = City.Try("prop types", Props.Types), parksUpkeep = budget.parksUpkeep, greenery = City.Try("greenery", Greenery.Export),
                 zoning = new
                 {
                     missing = ZoningJob.Missing(),
                     presets = LotTool._.lotDesigner.devPresets.Select(preset => new { use = preset.rci.ToString(), density = preset.density.ToString(), width = preset.lotWidth, depth = preset.lotDepth }).ToArray(),
-                    services = LotTool._.lotDesigner.servicePresets.Select(preset => new { service = preset.presetName, density = preset.density.ToString(), width = preset.lotWidth, depth = preset.lotDepth }).ToArray()
+                    services = LotTool._.lotDesigner.servicePresets.Concat(LotTool._.lotDesigner.servicePresets.Where(preset => preset.presetName == "Elementary" || preset.presetName == "HighSchool")).Select((preset, i) => new { service = (i < LotTool._.lotDesigner.servicePresets.Count ? "" : "Private") + preset.presetName, density = preset.density.ToString(), width = preset.lotWidth, depth = preset.lotDepth }).ToArray()
                 },
                 cursor = V(Raycaster.hit.point), terrains, roadStyles = styles, junctions, roads
             };
@@ -789,7 +830,8 @@ namespace ClaudeBridge
                     security = R(lot.realtime.security), qualityOfLife = R(lot.realtime.qualityOfLife), commute = R(lot.realtime.commuteWork), shopsNearby = R(lot.realtime.retailNearby),
                     productivity = R(lot.realtime.productivity), data.health, education = R(data.education), nature = R(lot.realtime.parksNature), environment = R(lot.realtime.environment),
                     landValueNeeded = lot.rci == RCI.S ? null : N(Economy.LandValueNeeded(lot.estate, data.floorsReal)), landValueTooLow = lot.rci != RCI.S && data.state == LotState.Built && World._.economy.LandValueIsTooLow(lot),
-                    capacity = lot.rci == RCI.S ? N(lot.GetServiceCapacity()) : null, monthlyCost = lot.rci == RCI.S ? N(data.GetServiceCost(data.workers)) : null, funding = lot.rci == RCI.S ? (int?)data.budget : null,
+                    capacity = lot.rci == RCI.S ? N(lot.GetServiceCapacity()) : null, monthlyCost = lot.rci == RCI.S ? N(data.GetServiceCost(data.workers)) : null, funding = lot.rci == RCI.S ? (int?)data.budget : null, schoolMode = Services.SchoolMode(lot),
+                    tiles = lot.realtime.lotTiles, landTax = N(LotUtils.GetLandTax(lot)), landTaxPoints = N(lot.realtime.landTaxPoints),
                     parking = N(lot.realtime.parking), carSpaces = lot.realtime.carSlots, carShare = N(lot.realtime.carShare),
                     context = lot.estate == EstateType.EDU ? N(lot.realtime.socioEconomic) : null
                 });

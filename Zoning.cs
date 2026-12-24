@@ -29,12 +29,14 @@ namespace ClaudeBridge
         static readonly FieldInfo multiTempLots = AccessTools.Field(typeof(LotTool), "multiTempLots");
         static readonly FieldInfo lotPreview = AccessTools.Field(typeof(LotTool), "lotPreview");
         static readonly FieldInfo lotUnitPreview = AccessTools.Field(typeof(LotTool), "lotUnitPreview");
-        static readonly FieldInfo activeAnchors = AccessTools.Field(typeof(LotManager), "activeAnchors");
+        static readonly FieldInfo tracing = AccessTools.Field(typeof(LotTool), "tracing");
+        static readonly FieldInfo parkSeed = AccessTools.Field(typeof(ParkTool), "seed");
+        static readonly FieldInfo lotAnchors = AccessTools.Field(typeof(LotManager), "lotAnchors"); // Since 2.0 a pool: the ones in use are active
 
         readonly JObject command;
         readonly Dictionary<string, object> data;
         readonly Vector3 at;
-        readonly bool row;
+        readonly bool row, park;
         readonly LotTool tool = LotTool._;
 
         public ZoningJob(JObject command, Dictionary<string, object> data, Vector3 at, bool row)
@@ -43,6 +45,7 @@ namespace ClaudeBridge
             this.data = data;
             this.at = at;
             this.row = row;
+            park = (string)command["type"] == "add_park";
         }
 
         // Names of the game members a new version no longer has; null when all are there
@@ -52,7 +55,8 @@ namespace ClaudeBridge
             {
                 ["AutoDelimitLot"] = autoDelimitLot, ["MultiMode"] = multiMode, ["feasible"] = feasible, ["refusal"] = refusal,
                 ["previewConstructionCost"] = previewCost, ["prepareLots_"] = prepareLots, ["multiBuilding"] = multiBuilding,
-                ["multiTempLots"] = multiTempLots, ["lotPreview"] = lotPreview, ["lotUnitPreview"] = lotUnitPreview, ["activeAnchors"] = activeAnchors
+                ["multiTempLots"] = multiTempLots, ["lotPreview"] = lotPreview, ["lotUnitPreview"] = lotUnitPreview, ["lotAnchors"] = lotAnchors,
+                ["tracing"] = tracing, ["park seed"] = parkSeed
             };
             if (!patched) members["cursor patch"] = null;
             string names = string.Join(", ", members.Where(member => member.Value == null).Select(member => member.Key));
@@ -64,12 +68,19 @@ namespace ClaudeBridge
             string missing = Missing();
             if (missing != null) { error = "This game version changed the zoning tool (" + missing + "). The mod needs an update."; yield break; }
 
+            if (((string)command["service"] ?? "").StartsWith("Private", StringComparison.Ordinal))
+            {
+                // As the game's own buttons, which are locked until then
+                int residents = World._.estateManager.Get(EstateType.MC).population + World._.estateManager.Get(EstateType.UC).population, wanted = (string)command["service"] == "PrivateElementary" ? 2000 : 3000;
+                if (residents < wanted) { error = "Private schools need " + wanted + " middle and high income residents; the city has " + residents + "."; yield break; }
+            }
             float deadline = Time.unscaledTime + ToolWait;
             while (!ToolManager._.AllToolsDisabled() || tool.IsApproving || tool.urbanPlannerLots.Count > 0)
             {
                 if (Time.unscaledTime > deadline) { error = "A tool is open in the game, or zoned lots wait for approval. Close it and try again."; yield break; }
                 yield return null;
             }
+            if (tool.park) tool.SetPark(false); // The park creator shares this tool
             // The panel fills its settings when it is first shown
             if (LotDesigner._ == null || LotDesigner.booleans == null)
             {
@@ -84,7 +95,7 @@ namespace ClaudeBridge
             active = true;
             try
             {
-                error = Configure();
+                error = park ? ConfigurePark() : Configure();
                 if (error != null) yield break;
 
                 // The road's zoning points near the cursor become anchors, in a coroutine of the game
@@ -128,6 +139,12 @@ namespace ClaudeBridge
                     multiBuilding.SetValue(tool, true);
                     IEnumerator build = (IEnumerator)multiMode.Invoke(tool, new object[] { true, default(BezierPoint) });
                     while (build.MoveNext()) yield return null;
+                }
+                else if (park)
+                {
+                    IEnumerator steps = BuildPark(anchor);
+                    while (steps.MoveNext()) yield return null;
+                    yield break;
                 }
                 else
                 {
@@ -178,6 +195,53 @@ namespace ClaudeBridge
             }
         }
 
+        // The park creator shares the zoning tool: its own panel, a style and a layout number
+        string ConfigurePark()
+        {
+            string wanted = (string)command["style"] ?? "Formal";
+            if (!Enum.TryParse(wanted, true, out ParkTool.Layout layout) || !Enum.IsDefined(typeof(ParkTool.Layout), layout)) return "style must be " + string.Join(", ", Enum.GetNames(typeof(ParkTool.Layout))) + ".";
+            ParkTool parks = ToolManager._.parkTool;
+            int style = Array.FindIndex(parks.styles, found => found.layout == layout);
+            if (style < 0) return "This game version has no such park style.";
+            tool.SetPark(true);
+            tool.lotDesigner.SelectParkStyle(style);
+            parkSeed.SetValue(parks, (int?)command["layout"] ?? 0);
+            LotDesigner designer = tool.lotDesigner;
+            if (command["width"] != null) designer.lotWidth.value = (int)command["width"];
+            if (command["depth"] != null) designer.lotDepth.value = (int)command["depth"];
+            data["settings"] = new { style = layout.ToString(), width = (int)designer.lotWidth.value, depth = (int)designer.lotDepth.value };
+            return null;
+        }
+
+        IEnumerator BuildPark(BezierPoint anchor)
+        {
+            ParkTool parks = ToolManager._.parkTool;
+            ParkDesignPatch.failed = false;
+            autoDelimitLot.Invoke(tool, new object[] { anchor, 0, 0 });
+            float deadline = Time.unscaledTime + StepWait;
+            while (tracing.GetValue(tool) != null || ((bool)feasible.GetValue(tool) && parks.Planning))
+            {
+                if (ParkDesignPatch.failed) { error = "The game's own design for this style fails at this size. Try another width or depth."; yield break; }
+                if (Time.unscaledTime > deadline) { error = "The game did not plan the park in time."; yield break; }
+                yield return null;
+            }
+            string reason = (bool)feasible.GetValue(tool) ? parks.Refusal : (string)refusal.GetValue(tool) ?? "";
+            if (reason != null) { error = reason == "" ? "No park fits there." : Loc._.Text(reason) + " (" + reason + ")"; yield break; }
+            double cost = parks.Cost;
+            data["upkeep"] = Math.Round(parks.Upkeep);
+            if ((bool?)command["quote"] ?? false) { data["quote"] = Math.Round(cost, 2); yield break; }
+            double? most = (double?)command["maxCost"];
+            error = cost > most ? "It costs " + Math.Round(cost) + ", more than the maxCost of " + Math.Round(most.Value) + "." : Unaffordable(cost);
+            if (error != null) yield break;
+            if (!parks.Place()) { error = "The game did not place the park."; yield break; }
+            charged = cost;
+            BezierPoint[] border = Parks._.borders[Parks._.borders.Count - 1];
+            // The game lays paths, objects and trees over many frames
+            while (!Parks._.parks.Any(found => found.border == border) && Time.unscaledTime < deadline) yield return null;
+            Vector3 middle = border.Aggregate(Vector3.zero, (sum, corner) => sum + corner.position) / border.Length;
+            data["center"] = new[] { Mathf.Round(middle.x), Mathf.Round(middle.z) };
+        }
+
         // False: don't build. Either the price is refused (error is set), or the command only asked for it
         bool Accept(double cost, params LotUnit[] planned)
         {
@@ -186,7 +250,7 @@ namespace ClaudeBridge
                 LotUnit lot = planned[0];
                 int jobs = EstateUtils.Occupants(lot.estate, lot.data.floorsReal, lot.data.service, LotBuilding.CountInhabitedBlocks(lot, lot.estate, lot.data.floorsReal));
                 data["jobs"] = jobs;
-                data["monthly"] = Math.Round(Services.Monthly(lot.data.service, jobs));
+                data["monthly"] = lot.data.IsPrivateSchool() ? 0 : Math.Round(Services.Monthly(lot.data.service, jobs));
             }
             if ((bool?)command["quote"] ?? false)
             {
@@ -218,7 +282,7 @@ namespace ClaudeBridge
             {
                 if (row) return "Services are placed one at a time: use zone.";
                 string name = (string)command["service"];
-                if (!designer.servicePresets.Any(preset => preset.presetName == name && preset.density == density) || !Enum.TryParse(name, out service))
+                if (!Enum.TryParse(name, out service) || !designer.servicePresets.Any(preset => preset.presetName == EstateUtils.ServiceSlot(service).ToString() && preset.density == density)) // A private school shares the public one's preset
                     return "No " + density + " preset for service '" + name + "'. See zoning.services in state.json.";
             }
             designer.selectedRCI = use;
@@ -261,8 +325,9 @@ namespace ClaudeBridge
         {
             nearest = default;
             float best = 30;
-            foreach (LotAnchor anchor in (List<LotAnchor>)activeAnchors.GetValue(LotManager._))
+            foreach (LotAnchor anchor in (List<LotAnchor>)lotAnchors.GetValue(LotManager._))
             {
+                if (!anchor.gameObject.activeSelf) continue;
                 if (anchor.bp.code != 2 || RoadManager._.GetRoad(anchor.bp.splineIndex) == null) continue; // 2: a free point along a road
                 float distance = Vector2.Distance(new Vector2(anchor.bp.position.x, anchor.bp.position.z), new Vector2(at.x, at.z));
                 if (distance >= best) continue;
@@ -279,6 +344,7 @@ namespace ClaudeBridge
             {
                 foreach (LotUnit lot in tool.urbanPlannerLots.ToArray())
                     if (tool.urbanPlannerLots.Contains(lot)) tool.CancelProvisionalLot(lot);
+                if (tool.park) tool.SetPark(false);
                 ToolManager._.OpenLandUseAccept(false);
                 tool.SetToolMode((int)LotTool.ToolMode.Singolo);
                 LotUnit unit = lotUnitPreview.GetValue(tool) as LotUnit;
@@ -292,6 +358,18 @@ namespace ClaudeBridge
                 VPIGFloraManager.interactionRadius = 0;
             }
             catch (Exception exception) { Debug.LogError("[Claude Bridge] Zoning clean-up: " + exception); }
+        }
+    }
+
+    // Game 2.0 divides by zero in some landscape parks and then waits forever: note it, so that the job can say so
+    [HarmonyPatch(typeof(ParkTool), "Generate")]
+    static class ParkDesignPatch
+    {
+        public static volatile bool failed; // Set on a worker thread
+
+        static void Finalizer(Exception __exception)
+        {
+            if (__exception != null) failed = true;
         }
     }
 
