@@ -1,6 +1,6 @@
 # Claude Bridge
 
-A code mod for Citystate Metropolis that lets an outside program, such as Claude, read a running city and build in it. The mod and the program exchange JSON files in a folder on your own PC. The mod opens no network connection.
+Build your city together with an AI assistant. Claude Bridge is a code mod for Citystate Metropolis that lets an outside program, such as Claude, read a running city and build in it. The mod and the program exchange JSON files in a folder on your own PC. The mod opens no network connection.
 
 There are two ways to use it. The program can build for you, or it can [guide you](GUIDE.md): you ask for advice in a window in the game, and build yourself. That window also has eight tips about your city, with details and charts, that need no AI.
 
