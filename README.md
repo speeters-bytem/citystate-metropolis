@@ -29,6 +29,8 @@ It cannot change policies, or lay any transit other than buses.
 
 You need an AI assistant that runs on the PC with the game and can use the command line there, such as Claude Code. An assistant in a browser or in the cloud can read this repository, but cannot reach your game.
 
+Is a free plan enough? See [which AI can you use](docs/AI-PLANS.md).
+
 Paste this to your assistant:
 
 ```text
@@ -82,6 +84,7 @@ Without `"quote": true`, the same command builds the lot and charges the city. T
 | Guide | Contents |
 |---|---|
 | [Guide for AI assistants](AGENTS.md) | Installing, testing the connection, reading the city and building, step by step for any AI |
+| [Which AI can you use?](docs/AI-PLANS.md) | Free and paid plans of Claude, ChatGPT and Gemini, and how much the mod uses |
 | [Guidance mode](GUIDE.md) | How an AI assistant advises while the player builds |
 | [Setup](docs/SETUP.md) | Requirements, installing, options, updating, removing, troubleshooting |
 | [Client](docs/CLIENT.md) | Every `bridge.py` command, plan files, exit codes, and the scripts for finding problems and checking traffic |
