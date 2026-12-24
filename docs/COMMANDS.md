@@ -24,6 +24,8 @@ The coordinates in the examples come from one city. Use your own.
 
 The price of a road is estimated from its length for the loan check, and charged exactly after it is built.
 
+**Never add `quote` to a command that is not in the table.** Up to version 0.18 the mod ignores it there and carries out the command for real: `set_funding`, `move_fund`, `repay_loan`, `add_props`, `remove_props`, `remove_pond`, `remove_bus_line`, `rethink_trips`, `swap_jobs`, `set_signals`, `set_lanes`, `move_junction`, `set_road_curve`, `set_speed` and `save_city`. The newest `bridge.py` refuses such a request.
+
 A `quote` for a road or an expansion is refused when it costs more than the balance, unless the command has `allowLoan`.
 
 ## Overview

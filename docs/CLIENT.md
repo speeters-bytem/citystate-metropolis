@@ -57,6 +57,8 @@ Without `stopOnError`, a refused command is reported and the next one still runs
 
 `send` makes a new save first when a plan has five or more `remove_road` and `remove_lot` commands together, a `change_road` or `set_roundabout` with `demolish`, or a `remove_park` or `remove_trees`. It does this at most once per game month, and stops when the save fails. `--no-save` skips it. A save takes tens of megabytes; delete old ones in the game.
 
+`send` refuses a `quote` for a command that has no price, because the mod would carry it out. See [money](COMMANDS.md#rules-for-every-command).
+
 `price`, `save`, `traffic` and `history` need version 0.11 of the mod.
 
 ## The check before new homes

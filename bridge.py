@@ -53,11 +53,16 @@ def read(name, attempts=20):
 # Commands that can tell their price without doing anything
 QUOTED = {"add_road", "remove_road", "change_road", "remove_lot", "zone", "zone_row", "expand_service", "add_bus_line", "set_tax", "set_land_tax", "set_tickets", "set_school", "set_roundabout", "edit_lot",
           "add_park", "remove_park", "add_plaza", "remove_plaza", "add_pond", "add_trees", "remove_trees"}
+HARMLESS = {"inspect_lot", "inspect_junction", "probe", "export", "say", "look_at"}
 BIG_CHANGE = 5      # So many roads and buildings taken down at once call for a save first
 
 
 def version(state):
     return tuple(int(part) for part in state.get("bridgeVersion", "0.10").split("."))
+
+
+def quoted(state):
+    return QUOTED | ({"set_funding"} if version(state) >= (0, 19) else set())
 
 
 def needs(state, wanted):
@@ -88,6 +93,10 @@ def send(commands, stop_on_error=False, timeout=600, save_first=True):
     # An older mod ignores these and would demolish at once
     if any(c.get("type") in ("remove_lot", "remove_road") and (c.get("quote") or "maxCost" in c) for c in commands):
         needs(state, (0, 11))
+    # Before 0.19 the mod carries out what it can't quote
+    wrong = sorted({str(c.get("type")) for c in commands if c.get("quote")} - quoted(state) - HARMLESS)
+    if wrong:
+        sys.exit(f"Nothing was sent. This version of the mod can't quote {', '.join(wrong)} and could do it for real.")
     homes = homes_guard.home_orders(commands)
     if homes:
         found = homes_guard.problems(commands, state, read("lots.json")["lots"], homes_guard.last_month(state["city"]))
@@ -311,8 +320,9 @@ def trend(wanted, rows=24):
 
 def price(plan):
     """Asks the game for the price of every command that has one. Nothing is built or taken down."""
-    commands = [{**c, "quote": True} for c in plan["commands"] if c.get("type") in QUOTED]
-    other = Counter(c.get("type") for c in plan["commands"] if c.get("type") not in QUOTED)
+    can = quoted(read("state.json"))
+    commands = [{**c, "quote": True} for c in plan["commands"] if c.get("type") in can]
+    other = Counter(c.get("type") for c in plan["commands"] if c.get("type") not in can)
     if not commands:
         sys.exit("Nothing in this plan has a price to ask for.")
     needs(read("state.json"), (0, 11))
@@ -331,8 +341,12 @@ def price(plan):
 
 def told(r):
     """A price in words. Below zero the city gets money back."""
-    if "was" in r:
+    if "monthlyBefore" in r:
+        return f"would cost {r['monthly']:.0f} a month instead of {r['monthlyBefore']:.0f}, with the funding now at {r['was']}%"
+    if "was" in r and ("rate" in r or "quotedRate" in r):
         return "would change " + tax_line(r)
+    if "was" in r:
+        return "would change it, now " + str(r["was"]).lower() + (f", {r['monthly']:+.0f} a month" if "monthly" in r else "")
     text = f"would cost {r.get('quote', r.get('price', 0)):.0f}"
     if "planned" in r:
         text += f" for {len(r['planned'])} lots {[p['cells'] + [p['floors']] for p in r['planned']]}"

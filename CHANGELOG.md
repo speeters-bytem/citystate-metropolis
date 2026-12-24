@@ -2,6 +2,12 @@
 
 ## 0.18 (2026-12-24)
 
+**Known problem: some commands ignore `"quote": true` and do the work for real**
+
+- This holds for version 0.18 of the mod and all earlier ones, and for these commands: `set_funding`, `move_fund`, `repay_loan`, `add_props`, `remove_props`, `remove_pond`, `remove_bus_line`, `rethink_trips`, `swap_jobs`, `set_signals`, `set_lanes`, `move_junction`, `set_road_curve`, `set_speed` and `save_city`. Some of them move money or cannot be undone. Do not send them with `quote`.
+- **Get the newest `bridge.py`.** Since a later update on 2026-12-24 it refuses such a request before it reaches the game. A program that writes `commands.json` itself is not protected.
+- The mod itself is to be fixed in the next version.
+
 **Guide window**
 
 - Fixed: you can zoom with the mouse wheel while the mouse is over the window, the caption moves aside for the window, and the marks on the ground go away when you close it. **Not confirmed on screen yet.**

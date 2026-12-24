@@ -149,6 +149,7 @@ A first lot, step by step:
 
 Good to know:
 
+- **Use `quote` only for the commands that support it**, listed in [the rules for every command](docs/COMMANDS.md#rules-for-every-command). Other commands ignore it and do the work for real.
 - `send` waits until the game is done, and ends with exit code 1 when anything was refused. It does not print everything: the full answers are in `results.json`, in the folder that `path` shows.
 - Indexes of roads and lots change when something is built. Use positions, and read the files again after each batch.
 - Build roads in one batch and zone along them in the next.
