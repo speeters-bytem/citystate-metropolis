@@ -121,6 +121,7 @@ Select-String -Path "$env:USERPROFILE\AppData\LocalLow\Andy Sztark\Citystate Met
 | `python bridge.py roads` | Every road with its position and traffic, most jammed first |
 | `python bridge.py traffic` | The busiest roads: load, queues and what is at their end |
 | `python bridge.py history` | Which road jammed first |
+| `python bridge.py trend` | How the main figures of the city developed, month by month |
 | `python bridge.py water` | A map of water, roads, buildings and dry land, for planning new districts |
 | `python bridge.py milestones` | The goals for the city's stars |
 | `python check.py` | Problems: full services, weak neighbourhoods, abandoned buildings |

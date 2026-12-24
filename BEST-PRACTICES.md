@@ -16,7 +16,8 @@ All read in the code and not tried yet, so ask for a `quote` first and measure a
 - **Private schools** serve the high incomes and half of the middle incomes within 1,000 m, which frees places in public schools. Taxed ones cost the city nothing. [code]
 - **A finished lot can change without demolishing** (`edit_lot`, 0.16): building, parking, trees, paths, height limit, classes and colours. Its outer borders can't; a larger plot still means `remove_lot` and `zone`. People who no longer fit move out. [code]
 - **Parks are scored on what they hold** against what their size wants: seats, lights, greenery, monuments, water, trees and entrances. `greenery.parks` shows both, so add what is short with `add_props` (see `parkKind` in `propTypes`). [code]
-- **Roundabouts** have no lights. Not possible on highways, ramps, bridges and tunnels. [code]
+- **Roundabouts** have no lights. Not possible on highways, ramps, bridges and tunnels. [code] The first trial, 42 m across, replacing the lights where a busy one-way street meets a 24 m road, didn't help: queues of 40 to 60 m, and the street fell from about 0.8 to 0.3 of its free speed while the whole city got busier. Taking it away gave the full price back. [test, one place]
+- **Loading a city starts a wave of traffic.** Parked commuters get a wait of 0 to 12 months at loading, and 6 to 12 while the city runs. [code] Simulated: 25% fewer trips than normal in the first six months, 44% more in month 12, a smaller wave around month 18. Seen once: loaded in month 1424, 1,450 people driving in 1431, 2,600 in 1436, traffic 86 to 75. Judge a road change or the traffic score about 24 months after loading, or compare the same number of months after a load. [data, one time]
 - **Drivers in a jam now look for another way or turn back.** Traffic figures from before 2.0 are no fair comparison. [code]
 
 Every rule says where it comes from:

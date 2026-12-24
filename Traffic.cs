@@ -290,7 +290,7 @@ namespace ClaudeBridge
 
         // ---------------------------------------------------------------- Warnings
 
-        class Alert { public string key, text; public int level; public float weight; }
+        class Alert { public string key, text; public Vector3 at; public int level; public float weight; }
 
         static List<Alert> Look()
         {
@@ -313,7 +313,7 @@ namespace ClaudeBridge
                     if (to.Locked) text += "is locked: full " + Percent(to.blocked) + " of the time, and only " + through + ". The jam probably starts further on.";
                     else if (level == 2) text += "is full " + Percent(to.blocked) + " of the time and blocks the crossing behind it, with " + line + (through == null ? "." : ". " + through + ".");
                     else text += (load >= WarnLoad ? "gets " + Percent(load) + " of the cars it can take, with " : "has ") + line + (flow < Jammed ? ". Traffic on it is jammed." : load > 1 ? ". The queue keeps growing." : ". It is close to a jam.");
-                    all.Add(new Alert { key = road.key, text = text, level = level, weight = level * 10 + (to.Locked ? 5 : 0) + Mathf.Max(load, queue) });
+                    all.Add(new Alert { key = road.key, at = road.middle, text = text, level = level, weight = level * 10 + (to.Locked ? 5 : 0) + Mathf.Max(load, queue) });
                 }
             }
             // The worst direction speaks for the road
@@ -328,6 +328,14 @@ namespace ClaudeBridge
             List<string> lines = all.Take(MostWarnings).Select(alert => alert.text).ToList();
             if (all.Count > MostWarnings) lines.Add("And " + (all.Count - MostWarnings) + " more roads that are jammed or close to it.");
             return lines.ToArray();
+        }
+
+        public static void ForOverview(TipFacts facts)
+        {
+            List<Alert> all = Look(); // The worst first
+            facts.jammed = all.Count(alert => alert.level == 2);
+            facts.busy = all.Count - facts.jammed;
+            if (all.Count > 0) facts.worstRoad = new[] { all[0].at.x, all[0].at.z };
         }
 
         // On the player's screen, once per road and again when it gets worse or comes back

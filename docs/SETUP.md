@@ -57,9 +57,11 @@ In the game: Mods > Installed > Options.
 
 The game saves everyone who is out shopping as "at home". While it loads, it puts about two thirds of those with a car on the road at random places, also in the middle of crossings. In a large city that can cause a jam within a game month.
 
-With "Help prevent the jam after loading a city" on, the mod parks those cars at their shop before the first car moves. Each stays there for a random part of a normal visit, so they do not all leave together. Everyone else's trip stays as the game loaded it, and the save file does not change. `shoppersKeptInside` in `state.json` tells how many people it kept inside.
+With "Help prevent the jam after loading a city" on, the mod parks those cars at their shop before the first car moves. Each stays there for a random part of a normal visit, so they do not all leave together. The save file does not change. `shoppersKeptInside` in `state.json` tells how many people it kept inside.
 
-It was tested with one load of one large city on game version 1.2, so it may not prevent every jam. Turn the option off to load a city as the game does; that works from the next load.
+The game also lets every parked commuter leave at a random moment in the 12 months after loading, instead of after a stay of 6 to 12 months. That gives fewer trips in the first half year, and a wave of extra traffic about a year after loading. Since version 0.18 the same option spreads those departures as in a running city. This was calculated from the game's code and has not been measured yet.
+
+Keeping shoppers inside was tested with one load of one large city on game version 1.2, so it may not prevent every jam. Turn the option off to load a city as the game does; that works from the next load.
 
 ## Update
 
@@ -87,6 +89,7 @@ The exchange folder and the options are in `ModSettings\353d434897df4684885a6370
 | "This game version changed the zoning tool" | The mod needs an update for this version of the game |
 | "Nothing was sent. No new homes now" | The client found that the city is not ready. See [the check before new homes](CLIENT.md#the-check-before-new-homes) |
 | "This needs version 0.11 of the mod" | The installed mod is older than the scripts. Update the mod and restart the game |
+| The guide window gets in the way of zooming, or its marks stay | The mod is version 0.17. Update it |
 | The guide window says "No answer yet. Is the AI running and listening?" | An assistant must be running `python guide.py wait`. See [guidance mode](../GUIDE.md) |
 | `state.json` stays old on game version 2.0 | The mod is older than 0.15. Update it |
 | `flowMin` and `flowMean` are `null` | No traffic is running yet |

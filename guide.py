@@ -63,6 +63,9 @@ def look(at=None):
     print("Taxes: " + ", ".join(f"{name} {rate:g}%" for name, rate in now["taxes"].items()))
     load = state.get("utilityForecast") or {}
     print("Utilities: " + ", ".join(f"{name} {u['load']:.0%} full" + (f", {u['monthsLeft']:.0f} months left" if u.get("monthsLeft") else "") for name, u in load.items()))
+    if state.get("tips"):
+        print("\nThe overview that the player sees in the game")
+        for tip in state["tips"]: print(f"  {('good', '-', 'LOOK', 'ACT')[tip['level']]:4} {tip['name']}: {tip['number']}. {tip['advice']}")
     print("\nWarnings and problems")
     for line in bridge.warnings(state) + check.left(lots) + check.problems(lots)[:12]: print("  " + line)
     print("\nNot reached yet for the next star")

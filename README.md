@@ -2,9 +2,9 @@
 
 A code mod for Citystate Metropolis that lets an outside program, such as Claude, read a running city and build in it. The mod and the program exchange JSON files in a folder on your own PC. The mod opens no network connection.
 
-There are two ways to use it. The program can build for you, or it can [guide you](GUIDE.md): you ask for advice in a window in the game, and build yourself.
+There are two ways to use it. The program can build for you, or it can [guide you](GUIDE.md): you ask for advice in a window in the game, and build yourself. That window also has eight tips about your city that need no AI.
 
-This is an unofficial, player-made mod. Version 0.17 **needs game version 2.0 or later**. Several new parts have not really been tried in a city yet: the [changelog](CHANGELOG.md) lists them.
+This is an unofficial, player-made mod. Version 0.18 **needs game version 2.0 or later**. Several new parts have not really been tried in a city yet: the [changelog](CHANGELOG.md) lists them.
 
 ## What it can do
 
@@ -98,7 +98,7 @@ Without `"quote": true`, the same command builds the lot and charges the city. T
 - **The game pauses before the money runs out.** At the start of a month, the mod pauses the game when the city loses money and the cash lasts less than three months. You can turn this off in the options.
 - **The client saves before a big demolition.** `bridge.py send` makes a new save when a plan takes down five or more roads and buildings, at most once per game month. You can also ask for one with `python bridge.py save`.
 - **The client refuses new homes when the city is not ready for them**, in cities of 5,000 residents and more. See [the homes check](docs/CLIENT.md#the-check-before-new-homes).
-- **The mod changes one thing the game does while loading a city.** It keeps people who are out shopping at their shop, to prevent a traffic jam after loading. This works without any commands, and you can turn it off: see [loading a city](docs/SETUP.md#loading-a-city).
+- **The mod changes two things the game does while loading a city**, to prevent traffic jams. It keeps people who are out shopping at their shop, and it spreads the moments at which parked commuters leave. This works without any commands, and you can turn it off: see [loading a city](docs/SETUP.md#loading-a-city).
 - **Plans belong to one loaded city.** The mod refuses commands that were planned for another city, or before the city was loaded again.
 
 ## Licence

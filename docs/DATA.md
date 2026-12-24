@@ -11,6 +11,7 @@
 | `commands.json` | the client | When it sends a batch. The mod deletes it when it picks it up |
 | `results.json` | the mod | During and after each batch |
 | `traffic-<city>.json` | the mod | Each game month. See [traffic history](#traffic-history) |
+| `history-<city>.json` | the mod | Each game month. See [city history](#city-history) |
 
 Points are `[x, y, z]` in metres, where y is the height, unless this page says `[x, z]`.
 
@@ -33,6 +34,8 @@ Points are `[x, y, z]` in metres, where y is the height, unless this page says `
 | `shoppersKeptInside` | How many people the mod kept at their shop when this city was loaded. See [loading a city](SETUP.md#loading-a-city) |
 | `trafficTick` | The moment of the last count of the cars. 60 ticks are one second of driving |
 | `trafficHistory` | Name of the [traffic history](#traffic-history) file |
+| `history` | Name of the [city history](#city-history) file |
+| `tips` | The tips of the guide window. See [tips](#tips) |
 | `cursor` | The point on the ground under the mouse |
 | `terrains` | The map tiles, each with `min` (corner) and `size` |
 
@@ -99,6 +102,19 @@ The load on `power`, `water` and `waste`. 1 is full capacity; above 1 is a short
 | `warning` | A sentence when it is over its limit, or soon will be; otherwise `null` |
 
 `warnings` is the list of those sentences, followed by one for each of up to six roads that are jammed or close to it. The road warnings start after a minute of driving, so there are none just after a city is loaded. When power or water is over its capacity, the game stops all new building.
+
+### tips
+
+The overview of the guide window, the worst first. The list is empty just after loading a city.
+
+| Field | Meaning |
+|---|---|
+| `id` | `money`, `utilities`, `traffic`, `work`, `services`, `empty`, `distance` or `star` |
+| `name`, `number`, `advice` | The texts in the window |
+| `level` | 0 good, 1 neutral, 2 look at it, 3 act now |
+| `at` | `[x, z]` of the worst place, or `null` when it is about the whole city |
+
+Some limits behind the tips are the maker's own choice, not rules of the game. `Tips.cs` says which.
 
 ### milestones
 
@@ -272,6 +288,26 @@ A jammed road lets few new cars in, so its `load` drops: look at `queue`, `block
 ## Traffic history
 
 `traffic-<city>.json` keeps up to 60 months per road. `month` is the last one written and `fields` names the columns: `flow`, `load`, `queue`, `blocked`, `cars` and `passingPerMinute`. `roads` has an entry per road, named after its two ends, with `months` and, for each month, a row of `values`. `python bridge.py history` reads it for you.
+
+## City history
+
+`history-<city>.json` keeps the main figures of the city for up to 1,200 months, and goes on after a restart. `fields` names the columns, `months` the rows, and `values` has one row per month, with `null` for what was not known.
+
+When you load an older save, the file goes on from that month. What came later stays in a copy whose name ends in `-until-<month>`.
+
+| Fields | Meaning |
+|---|---|
+| `population`, `workforce`, `jobs`, `unemployment` | Residents and work |
+| `balance`, `monthly`, `taxes`, `expenses`, `debt`, `landTax` | Money. `monthly` is the profit per month |
+| `demandHomes`, `demandBusiness`, `demandIndustry` | Demand |
+| `score...` | The city scores, such as `scoreTraffic` |
+| `power`, `water`, `waste` | Share in use: 1 is full |
+| `metresToWork` | Average distance to work of drivers, in a straight line |
+| `jammedRoads`, `busyRoads` | Roads that are jammed, and roads close to it |
+| `buildings`, `emptyBuildings` | Homes and businesses, and how many of them are abandoned |
+| `fullestService` | How full the fullest school, hospital or police station is: 1 is full |
+| `stars` | Stars earned |
+| `people...`, `tax...` | People and tax rate per [building type](#building-types), such as `peopleLC` and `taxLC` |
 
 ## lots.json
 

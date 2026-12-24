@@ -19,7 +19,7 @@ namespace ClaudeBridge
 {
     public class BridgeMod : SGCodeMod
     {
-        public const string Version = "0.17"; // As in mod.json. Scripts ask for it before they use what an older mod would misread
+        public const string Version = "0.18"; // As in mod.json. Scripts ask for it before they use what an older mod would misread
 
         [Serializable]
         public class Settings { public bool acceptCommands = true; public bool chargeBudget = true; public bool pauseWhenBroke = true; public bool showPosition = true; public bool showDate = true; public bool followWork = true; public bool showCaptions = true; public bool warnUtilities = true; public bool warnTraffic = true; public bool calmLoad = true; public bool guide = true; }
@@ -33,6 +33,8 @@ namespace ClaudeBridge
             settings = SGModSettings.Load<Settings>(this);
             try { guideKey = SGModAPI.RegisterKey(this, "guide", "Claude Bridge: ask the guide", KeyCode.G); }
             catch (Exception exception) { LogError("The guide window is off, the rest works: " + exception); }
+            try { Guide.LetWheelThrough(Harmony); }
+            catch (Exception exception) { LogError("No zooming with the mouse over the guide window, the rest works: " + exception); }
             try { Harmony.PatchAll(typeof(BridgeMod).Assembly); ZoningJob.patched = true; }
             catch (Exception exception) { LogError("Zoning is off, the rest works: " + exception); }
             SGModAPI.DayPassed += () => { if (runner != null) runner.RequestExport(false); };
@@ -42,6 +44,7 @@ namespace ClaudeBridge
                 if (settings.pauseWhenBroke) Money.Guard(World._.totalMonths, 3);
                 City.Try("utility warning", () => { Utilities.MonthStarted(World._.totalMonths); if (settings.warnUtilities) Utilities.Announce(); return true; });
                 City.Try("traffic history", () => { Traffic.History.Record(World._.totalMonths - 1, this); return true; });
+                City.Try("city history", () => { CityHistory.Record(World._.totalMonths - 1, this); return true; });
                 City.Try("traffic warning", () => { Traffic.Announce(settings.warnTraffic); return true; });
                 runner.RequestExport(true);
             };
@@ -60,6 +63,7 @@ namespace ClaudeBridge
         {
             Loading.parked = 0;
             if (loadedFromSave && settings.calmLoad) City.Try("calm loading", () => { Loading.KeepShoppersInside(); return true; });
+            if (loadedFromSave && settings.calmLoad) City.Try("spread departures", () => { Log("Spread the departures of " + Loading.SpreadDepartures() + " parked commuters."); return true; });
             if (Loading.parked > 0) Log("Kept " + Loading.parked + " shoppers in the shops: loading had put their cars on the road.");
             runner.CityReady();
             Log("Bridge folder: " + runner.folder);
@@ -132,9 +136,11 @@ namespace ClaudeBridge
             city = Guid.NewGuid().ToString("N");
             ready = true;
             Utilities.Reset();
+            Overview.Reset();
             Traffic.Reset();
             Transit.Forget(); SaveJob.last = null;
             City.Try("traffic history", () => { Traffic.History.Load(folder, DataUI._.CityName(), World._.totalMonths); return true; });
+            City.Try("city history", () => { CityHistory.Load(folder, DataUI._.CityName(), World._.totalMonths); return true; });
             RequestExport(true);
         }
 
@@ -782,7 +788,7 @@ namespace ClaudeBridge
             double[] taxBases = City.Try("tax bases", Taxes.Bases);
             return new
             {
-                protocol = 1, bridgeVersion = BridgeMod.Version, trafficHistory = Traffic.History.FileName, trafficTick = Traffic.Tick, people = City.Try("people", Traffic.ExportPeople), lastSave = SaveJob.last, shoppersKeptInside = Loading.parked, city, exportedAtUtc = DateTime.UtcNow.ToString("o"), gameVersion = world.version,
+                protocol = 1, bridgeVersion = BridgeMod.Version, trafficHistory = Traffic.History.FileName, history = CityHistory.FileName, trafficTick = Traffic.Tick, people = City.Try("people", Traffic.ExportPeople), lastSave = SaveJob.last, shoppersKeptInside = Loading.parked, city, exportedAtUtc = DateTime.UtcNow.ToString("o"), gameVersion = world.version,
                 month = world.totalMonths, world.day,
                 acceptsCommands = mod.settings.acceptCommands, chargesBudget = mod.settings.chargeBudget,
                 stats = new
@@ -801,7 +807,7 @@ namespace ClaudeBridge
                     type = estate.estate.ToString(), estate.demand, estate.maxDemand, estate.population, estate.taxRate, estate.taxIncome, taxPoint = taxBases == null ? (double?)null : Math.Round(taxBases[(int)estate.estate] / 100, 1), estate.expenses
                 }).ToArray(),
                 utilities = new { power = N(MainInterface._.powerLoad), water = N(MainInterface._.waterLoad), waste = N(MainInterface._.wasteLoad) },
-                utilityForecast = City.Try("utility forecast", Utilities.Export), warnings = Warnings(), milestones = City.Try("milestones", Milestones.Export),
+                utilityForecast = City.Try("utility forecast", Utilities.Export), warnings = Warnings(), milestones = City.Try("milestones", Milestones.Export), tips = City.Try("overview", Overview.Tips),
                 transit = City.Try("bus lines", Transit.Export), propTypes = City.Try("prop types", Props.Types), parksUpkeep = budget.parksUpkeep, greenery = City.Try("greenery", Greenery.Export),
                 zoning = new
                 {

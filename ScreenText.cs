@@ -65,6 +65,18 @@ namespace ClaudeBridge
             GUIContent content = new GUIContent(text);
             float width = Mathf.Min(widest, caption.CalcSize(content).x + 2), height = caption.CalcHeight(content, width);
             Rect place = new Rect((Screen.width - width) / 2, Screen.height * 0.8f - height, width, height);
+            // Beside the guide window, on its widest side
+            if (Guide.OnScreen() is Rect guide && guide.Overlaps(new Rect(place.x - margin, place.y - margin, width + 2 * margin, height + 2 * margin)))
+            {
+                bool left = guide.xMin > Screen.width - guide.xMax;
+                float room = left ? guide.xMin : Screen.width - guide.xMax;
+                if (room > Screen.width * 0.25f)
+                {
+                    width = Mathf.Min(width, room - 4 * margin);
+                    height = caption.CalcHeight(content, width);
+                    place = new Rect((left ? 0 : guide.xMax) + (room - width) / 2, Screen.height * 0.8f - height, width, height);
+                }
+            }
             Color before = GUI.color;
             GUI.color = new Color(0, 0, 0, 0.65f);
             GUI.DrawTexture(new Rect(place.x - margin, place.y - margin / 2, place.width + 2 * margin, place.height + margin), Texture2D.whiteTexture);

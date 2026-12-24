@@ -17,6 +17,7 @@ Run it from the folder that holds `bridge.py` and `mod.json`, with a city loaded
 | `python bridge.py traffic` | The 25 busiest road directions, locked ones first: load, cars that arrive and pass, queue, and what is at the end of the road |
 | `python bridge.py history` | Every road that jammed, the first one on top |
 | `python bridge.py history X Z` | The figures month by month of the road nearest to that point |
+| `python bridge.py trend` | The main figures of the city month by month, in at most about 24 rows. Add names to choose your own, such as `trend scoreTraffic metresToWork`. See [city history](DATA.md#city-history) |
 | `python bridge.py probe X0 Z0 X1 Z1 STEP` | Terrain heights on a grid, one row per z |
 | `python bridge.py water` | A map of the whole city in text: water, roads, buildings and dry land |
 | `python bridge.py water X0 Z0 X1 Z1 STEP` | The same for one area, with STEP metres per character |

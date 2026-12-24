@@ -34,7 +34,7 @@ Any language that can read and write JSON files will do. `send` in [bridge.py](.
 
 ## The guide window
 
-When the player asks something, the mod exports the city and writes `question.json` in the exchange folder: `id`, `city`, `kind` (`next`, `here`, `done` or `question`), `text`, `at` (the point under the mouse, or `null`), `month`, `day` and `askedAtUtc`.
+When the player asks something, the mod exports the city and writes `question.json` in the exchange folder: `id`, `city`, `kind` (`next`, `here`, `done`, `question`, or `tip` for a tip from the overview), `text`, `at` (the point under the mouse, the place of the tip, or `null`), `month`, `day` and `askedAtUtc`.
 
 The answer goes in `guide.json`, written to a temporary file first and then renamed:
 
@@ -66,6 +66,8 @@ The answer goes in `guide.json`, written to a temporary file first and then rena
 | `Greenery.cs` | Plazas, ponds, trees, and removing parks |
 | `Swap.cs` | `swap_jobs` |
 | `Guide.cs` | The guide window |
+| `Tips.cs`, `TipFacts.cs` | The tips on the overview, and the numbers behind them |
+| `History.cs` | The main figures of the city, every month |
 | `Loading.cs` | Keeps shoppers at their shop while a city loads |
 | `Services.cs` | Expanding and funding service buildings, and their monthly cost |
 | `Forecast.cs` | The effect of a tax change, the outlook for power, water and waste, the goals for stars, and water depths |

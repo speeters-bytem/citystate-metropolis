@@ -11,6 +11,7 @@
   python bridge.py traffic              roads by load: cars arriving against what the road can take, and the queues
   python bridge.py history              roads that jammed, the first one on top: that is where it started
   python bridge.py history X Z          month by month, the road nearest to that point
+  python bridge.py trend [FIELD ...]    the main figures of the city, month by month
   python bridge.py save [NAME]          a new save of the city; never writes over another
   python bridge.py tax GROUP RATE [GROUP RATE ...]    what these rates would do, without setting them
 
@@ -291,6 +292,23 @@ def history(point=None, jam=0.3):
         print(f"month {month}: {name}, flow {values[flow]:g}, load {values[load]:g}, queue {values[queue]:.0f} m, blocked {values[blocked]:.0%}" + (", still jammed" if still else ""))
 
 
+def trend(wanted, rows=24):
+    """The city's figures that the mod keeps every month: at most this many rows, spread over all months, and always the last one."""
+    state = read("state.json")
+    needs(state, (0, 18))
+    if not state.get("history") or not (bridge_folder() / state["history"]).exists():
+        sys.exit("There is no history yet: the first month is written when it ends.")
+    data = read(state["history"])
+    fields = wanted or ["population", "unemployment", "balance", "monthly", "scoreTraffic", "metresToWork", "emptyBuildings", "fullestService"]
+    unknown = [field for field in fields if field not in data["fields"]]
+    if unknown: sys.exit(f"No figure {', '.join(unknown)}. There are: {', '.join(data['fields'])}")
+    columns = [data["fields"].index(field) for field in fields]
+    lines = list(zip(data["months"], data["values"]))[::-1]
+    print("month " + " ".join(f"{field:>14}" for field in fields))
+    for month, values in lines[::max(1, -(-len(lines) // rows))][::-1]:
+        print(f"{month:5} " + " ".join(f"{'-' if values[i] is None else format(values[i], ',')!s:>14}" for i in columns))
+
+
 def price(plan):
     """Asks the game for the price of every command that has one. Nothing is built or taken down."""
     commands = [{**c, "quote": True} for c in plan["commands"] if c.get("type") in QUOTED]
@@ -350,6 +368,7 @@ def main():
     sub.add_parser("price").add_argument("plan")
     sub.add_parser("save").add_argument("name", nargs="*")
     sub.add_parser("history").add_argument("numbers", type=float, nargs="*", metavar="N")
+    sub.add_parser("trend").add_argument("fields", nargs="*", metavar="FIELD")
     snapper = sub.add_parser("snapshot")
     snapper.add_argument("label")
     prober = sub.add_parser("probe")
@@ -374,6 +393,8 @@ def main():
         if len(args.numbers) not in (0, 2):
             parser.error("history takes no numbers, or X Z")
         history(args.numbers)
+    elif args.action == "trend":
+        trend(args.fields)
     elif args.action == "save":
         r = save(" ".join(args.name))
         print(f"Saved as {r['name']} in {r['seconds']} s, {r['warnings']} warnings")

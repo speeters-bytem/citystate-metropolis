@@ -431,7 +431,7 @@ Turns a junction of streets on the ground into a roundabout, or a dead end into 
 | `quote`, or `cost` and `roundabout` | The price, demolition included, and whether it is a roundabout now |
 | `busLinesLost` | Bus lines that the game deleted |
 
-One roundabout has been built in the game: 42 m across with 2 lanes, for 417. `remove` and `demolish` have not been tested yet.
+One roundabout has been built in the game: 42 m across with 2 lanes, for 417. It did not help the traffic there, and `remove` gave the full price back. `demolish` has not been tested yet.
 
 ### inspect_junction
 
@@ -533,7 +533,7 @@ Returns `swaps`, `atHomeNow` (people who could swap), `noRoute`, `drivers`, and 
 
 ### set_tickets
 
-Makes the tickets of a bus line free, or not. `line` is a number from `transit.lines`, or `"all"`. People count free tickets as a trip that is two minutes shorter. Only the effect has been asked for in the game; it has not really been changed yet.
+Makes the tickets of a bus line free, or not. `line` is a number from `transit.lines`, or `"all"`. People count free tickets as a trip that is two minutes shorter. In one city, free tickets on its bus lines came with a rise from 823 to 1,344 riders.
 
 ```json
 [{"type": "set_tickets", "line": "all", "free": true, "quote": true}]

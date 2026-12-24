@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.18 (2026-12-24)
+
+**Guide window**
+
+- Fixed: you can zoom with the mouse wheel while the mouse is over the window, the caption moves aside for the window, and the marks on the ground go away when you close it. **Not confirmed on screen yet.**
+- New tab **Overview**: eight tips with the numbers of your city, the worst on top. The mod works them out itself, so this needs no AI. "Ask" beside a tip sends it to the assistant. `state.json` has the same list under `tips`. The numbers have been checked in a running city, the window itself not yet.
+- The talk with the assistant is now under the tab **Ask Claude**.
+
+**History**
+
+- The mod keeps the main figures of the city every month, also after a restart, in `history-<city>.json`. `python bridge.py trend` shows them.
+
+**Loading a city**
+
+- The game lets all parked commuters leave within 12 months after loading, which gives a wave of traffic about a year later. The mod now spreads those departures as in a running city. This belongs to the option "Help prevent the jam after loading a city". It ran in one large city, for 7,643 commuters. **Whether it prevents the wave has not been measured yet.**
+
+**Now confirmed in the game, on 2.0**
+
+- `set_tickets`: free tickets were set on the bus lines of a city, and riders went from 823 to 1,344.
+- `set_roundabout` with `remove`: the first roundabout was turned back into a junction with lights, and the city got the full price back. It had not helped the traffic at that place.
+
 ## 0.17 (2026-12-24)
 
 **This version needs game version 2.0 or later.** It also brings versions 0.14 to 0.16, which were not published here on their own.
@@ -8,7 +29,7 @@
 
 - Press G in the game to ask an AI assistant what to do next, what to do at the place under the mouse, or a question of your own. The answer appears in the same window, with spots marked on the ground, and you build it yourself. It works with "Accept commands" off. An assistant must be running `python guide.py wait`. See [GUIDE.md](GUIDE.md). This has worked in the game. The option "Guide: ask the AI for advice in the game" turns it off.
 
-**Known problems in the guide window**, to be fixed in the next version
+**Known problems in the guide window**, fixed in 0.18
 
 - It gets in the way of zooming, and of the caption that explains what is being built.
 - The marks on the ground stay after you close the window. They go away with the next answer that has no marks.
@@ -16,8 +37,8 @@
 **For game version 2.0**
 
 - Reading the city, saving and the sovereign fund have worked on 2.0. Earlier versions of the mod cannot export a city there.
-- `set_roundabout` turns a junction into a roundabout, or a dead end into a turning circle. One roundabout has been built in the game, in place of traffic lights. Whether it improves traffic is not known yet. **Turning one back, and one with buildings in the way, are not tested yet.**
-- `set_land_tax`, with a forecast. `set_tickets` makes bus lines free. `set_school` sets how a private school is paid. `zone` takes `PrivateElementary` and `PrivateHighSchool`. Bus streets have `busStreet` in `roadStyles`. **Not really carried out in the game yet:** asking for the price or effect works for `set_land_tax`, `set_tickets` and zoning a private school. `set_school` and building a bus street have not been tried at all.
+- `set_roundabout` turns a junction into a roundabout, or a dead end into a turning circle. One roundabout has been built in the game, in place of traffic lights. **One with buildings in the way is not tested yet.**
+- `set_land_tax`, with a forecast. `set_tickets` makes bus lines free. `set_school` sets how a private school is paid. `zone` takes `PrivateElementary` and `PrivateHighSchool`. Bus streets have `busStreet` in `roadStyles`. **Not really carried out in the game yet:** asking for the price or effect works for `set_land_tax` and zoning a private school. `set_school` and building a bus street have not been tried at all.
 - `edit_lot` changes the building, parking, height limit, classes or colour of a finished lot while its building stays, and `inspect_lot` shows its layout. **`edit_lot` has only been tried with `quote`.**
 - `add_park`, `add_plaza`, `add_pond` and `add_trees`, and a command to remove each. **None of these has really been carried out yet.** Prices worked for parks, plazas and trees. A pond has only been refused, on a slope.
 - Zoning new offices has worked on 2.0. `set_tax` and `change_road` worked on 1.2. **On 2.0 only their price or forecast has been tried.**
