@@ -17,8 +17,9 @@ namespace ClaudeBridge
     public class Guide : MonoBehaviour
     {
         const float PollSeconds = 0.5f, SlowSeconds = 180;
-        const int MaxText = 2000, MaxMarks = 8, MaxLabel = 40, Kept = 20;
-        const float Width = 1000, Height = 880, Inner = Width - 96, TabHeight = 76, PageHeight = Height - 168 - TabHeight;
+        const int MaxText = 2000, MaxMarks = 8, MaxLabel = 40, Kept = 20, MaxSteps = 4;
+        const float Width = 1130, Height = 880, Inner = Width - 96, TabHeight = 76, PageHeight = Height - 168 - TabHeight;
+        const float Larger = 1.25f, Margin = 20, Below = 290; // Below: from the middle of the screen to the bottom of the window, above the captions
         const float RefreshSeconds = 2;     // The overview, at most; it only changes with the game's day
 
         BridgeMod mod;
@@ -28,18 +29,28 @@ namespace ClaudeBridge
         readonly List<(bool player, string text)> talk = new List<(bool, string)>();
         readonly List<Vector3> marks = new List<Vector3>();
         RectTransform window, rows;
+        Vector2 shownFor;                   // The size of the screen that the window was fitted to
         TMP_InputField input;
         TextMeshProUGUI status;
         UnityEngine.UI.ScrollRect scroll;
         Vector3? spot;                      // The ground under the mouse when the player pressed the key
         string lastAnswer;                  // The id of the last guide.json that was shown
         string waitingFor;                  // The id of the question without an answer
-        float askedAt, nextPoll;
+        float askedAt, heardAt, nextPoll;   // heardAt: the question, or the last sign of the AI
         int scrollDown;
+        readonly List<string> steps = new List<string>(); // What the AI said it is doing, for the question that is open
+        RectTransform workRow;              // Shows them, and goes when the answer is there
         bool freeKeys;                      // Take the focus from the text field, next frame
-        class Line { public Tip tip; public GameObject row; public UnityEngine.UI.Image light; public TextMeshProUGUI title, advice; public UnityEngine.UI.Button show; }
+        class Line { public Tip tip; public GameObject row; public UnityEngine.UI.Image light; public TextMeshProUGUI title, advice; public UnityEngine.UI.RawImage chart; public Texture2D drawing; public string drawn; }
         readonly List<Line> lines = new List<Line>();
-        RectTransform overviewPage, askPage;
+        class DetailRow { public Detail detail; public RectTransform row; public UnityEngine.UI.Image light; public TextMeshProUGUI title, text; }
+        readonly Dictionary<string, DetailRow> detailRows = new Dictionary<string, DetailRow>();
+        string detailed;                    // The id of the tip whose details are open, in place of the overview
+        TextMeshProUGUI detailTitle;
+        UnityEngine.UI.ScrollRect detailScroll;
+        RectTransform detailList;
+        int detailDay = -1, detailMonth = -1;
+        RectTransform overviewPage, detailPage, askPage;
         UnityEngine.UI.Button overviewTab, askTab;
         TextMeshProUGUI overviewNote;
         bool asking, unread;                // Which tab the player looks at, and an answer they haven't seen
@@ -70,8 +81,8 @@ namespace ClaudeBridge
                     Open();
                     Draw();
                 }
-                if (Time.unscaledTime >= nextPoll) { nextPoll = Time.unscaledTime + PollSeconds; Read(); ShowStatus(); }
-                if (open == this && !asking && Time.unscaledTime >= nextTips) ShowTips(false);
+                if (Time.unscaledTime >= nextPoll) { nextPoll = Time.unscaledTime + PollSeconds; if (open == this) FitScreen(); Read(); ShowStatus(); }
+                if (open == this && !asking && Time.unscaledTime >= nextTips) { if (detailed == null) ShowTips(false); else ShowDetails(false); }
                 // The list knows its new height one frame after a row was added
                 if (scrollDown > 0 && --scrollDown == 0 && scroll != null) scroll.verticalNormalizedPosition = 0;
             }
@@ -80,6 +91,25 @@ namespace ClaudeBridge
 
         // ---------------------------------------------------------------- The window
 
+        // How large and how high the window stands on a screen of this size, in the units of the interface: everything in it grows along, but it always fits
+        public static (float scale, float y) Fit(float width, float height)
+        {
+            float scale = Mathf.Min(Larger, width * 0.65f / Width, (height - 2 * Margin) / Height); // Room at the left for the explanations
+            float half = Height * scale / 2;
+            return (scale, Mathf.Clamp(half - Below, 0, Mathf.Max(0, height / 2 - Margin - half)));
+        }
+
+        // Again when the screen or the interface scale changes; otherwise it stays where the player dragged it
+        void FitScreen()
+        {
+            Vector2 screen = ((RectTransform)window.parent).rect.size;
+            if (screen == shownFor || screen.x <= 0 || screen.y <= 0) return;
+            shownFor = screen;
+            (float scale, float y) = Fit(screen.x, screen.y);
+            window.localScale = new Vector3(scale, scale, 1);
+            window.anchoredPosition = new Vector2(-60, y);
+        }
+
         void Open()
         {
             if (open == this) { ShowStatus(); return; }
@@ -87,14 +117,23 @@ namespace ClaudeBridge
             window = kit.CreateWindow("Claude, your guide", Width, Height, out RectTransform content, Closed);
             open = this;
             window.anchorMin = window.anchorMax = window.pivot = new Vector2(1, 0.5f); // At the right, so that the city stays in view
-            window.anchoredPosition = new Vector2(-60, 150); // Above the captions
+            shownFor = Vector2.zero;
+            FitScreen();
             float half = (Inner - 16) / 2;
-            overviewTab = kit.CreateButton(content, "Overview", 0, 0, half, 64, () => ShowTab(false));
-            askTab = kit.CreateButton(content, "Ask Claude", half + 16, 0, half, 64, () => ShowTab(true));
+            // The cross of the window
+            Told(window.Find("Title")?.GetComponentInChildren<UnityEngine.UI.Button>(), "Close the guide and take its marks off the map. The talk is kept");
+            overviewTab = Told(kit.CreateButton(content, "Overview", 0, 0, half, 64, () => { detailed = null; ShowTab(false); }), "Eight tips about your city with their numbers, the worst on top. Works without an AI");
+            askTab = Told(kit.CreateButton(content, "Ask Claude", half + 16, 0, half, 64, () => ShowTab(true)), "Ask the AI about your city and read its answers. Needs an AI that is listening");
             overviewPage = SGModUIResources.CreateContainer(content, "Overview", 0, TabHeight, Inner, PageHeight);
             askPage = SGModUIResources.CreateContainer(content, "Ask", 0, TabHeight, Inner, PageHeight);
             overviewNote = kit.CreateLabel(overviewPage, "", 0, 0, Inner, 64, 26);
-            lines.Clear();
+            DropCharts();
+            detailPage = SGModUIResources.CreateContainer(content, "Details", 0, TabHeight, Inner, PageHeight);
+            Told(kit.CreateButton(detailPage, "Back", 0, 0, 140, 56, () => { detailed = null; ShowTab(false); }, 26), "Back to all tips");
+            detailTitle = kit.CreateLabel(detailPage, "", 164, 0, Inner - 164 - 216, 56, 30);
+            Told(kit.CreateButton(detailPage, "Ask", Inner - 200, 0, 200, 56, () => { ShowTips(false); AskAbout(lines.Find(line => line.tip?.id == detailed)?.tip); }, 26), "Ask the AI why this is so, and what you should do");
+            detailScroll = kit.CreateScrollList(detailPage, 0, 68, Inner, PageHeight - 68, out detailList, 4);
+            detailRows.Clear();
             content = askPage;
             scroll = kit.CreateScrollList(content, 0, 0, Inner, 340, out rows);
             status = kit.CreateLabel(content, "", 0, 348, Inner, 48, 26);
@@ -103,16 +142,18 @@ namespace ClaudeBridge
                 if (Input.GetKey(KeyCode.Return) || Input.GetKey(KeyCode.KeypadEnter)) AskTyped(); // Not when the player only clicks elsewhere
             });
             input.characterLimit = 500;
-            kit.CreateButton(content, "Ask", Inner - 200, 404, 200, 64, AskTyped);
-            kit.CreateButton(content, "What should I do next?", 0, 484, half, 64, () => Ask("next", "What should I do next?"));
-            kit.CreateButton(content, "What should I do here?", half + 16, 484, half, 64, () =>
+            Told(kit.CreateButton(content, "Ask", Inner - 200, 404, 200, 64, AskTyped), "Send the question you typed. Enter does the same");
+            Told(kit.CreateButton(content, "What should I do next?", 0, 484, half, 64, () => Ask("next", "What should I do next?")), "Ask the AI for the best next step for the whole city");
+            Told(kit.CreateButton(content, "What should I do here?", half + 16, 484, half, 64, () =>
             {
                 if (spot == null) SGModAPI.Notify("Point at the ground and press " + SGInput._.FormatInputKey(key.key) + " first");
                 else Ask("here", "What should I do here?");
-            });
-            kit.CreateButton(content, "Done, check it", 0, 560, half, 64, () => Ask("done", "Done, check it"));
-            kit.CreateButton(content, "Show me where", half + 16, 560, half, 64, ShowWhere);
+            }), "Ask the AI about one place: point at the ground, press " + SGInput._.FormatInputKey(key.key) + ", then press this");
+            Told(kit.CreateButton(content, "Done, check it", 0, 560, half, 64, () => Ask("done", "Done, check it")), "Let the AI check what you built after its last advice");
+            Told(kit.CreateButton(content, "Show me where", half + 16, 560, half, 64, ShowWhere), "Move the camera to the first spot of the last answer");
             foreach ((bool player, string text) in talk) AddRow(player, text);
+            workRow = null;
+            ShowWork();
             ShowTab(asking || unread);
         }
 
@@ -121,14 +162,17 @@ namespace ClaudeBridge
             if (open != this) return;
             asking = ask;
             if (ask) unread = false;
-            overviewPage.gameObject.SetActive(!ask);
+            overviewPage.gameObject.SetActive(!ask && detailed == null);
+            detailPage.gameObject.SetActive(!ask && detailed != null);
             askPage.gameObject.SetActive(ask);
             SGModUIResources._.SetButtonColors(overviewTab, !ask);
             SGModUIResources._.SetButtonColors(askTab, ask);
             freeKeys = true;
             scrollDown = 2;
             ShowStatus();
-            if (!ask) ShowTips(true);
+            if (ask) return;
+            if (detailed == null || lines.Count == 0) ShowTips(true); // Also after opening the window again, for the title and Ask of the details
+            if (detailed != null) ShowDetails(true);
         }
 
         // ---------------------------------------------------------------- The overview
@@ -155,19 +199,38 @@ namespace ClaudeBridge
                 line.tip = i < tips.Count ? tips[i] : null;
                 line.row.SetActive(line.tip != null);
                 if (line.tip == null) continue;
-                ColorManager colors = ColorManager._;
-                line.light.color = line.tip.level == Tips.Act ? colors.lightRedSG : line.tip.level == Tips.Look ? colors.lightGoldSG : line.tip.level == Tips.Good ? colors.lightGreenSG : colors.darkWhiteSG;
+                line.light.color = Colour(line.tip.level);
                 line.title.text = line.tip.name + ": " + line.tip.number;
                 line.advice.text = line.tip.advice;
-                line.show.gameObject.SetActive(line.tip.at != null);
+                DrawChart(line);
             }
+        }
+
+        // From the second month on that the mod keeps
+        void DrawChart(Line line)
+        {
+            string wanted = line.tip.history + " " + tipsMonth;
+            if (line.drawn == wanted) return;
+            line.drawn = wanted;
+            List<(int month, double value)> points = line.tip.history == null ? new List<(int month, double value)>() : CityHistory.Series(line.tip.history, Chart.Months);
+            line.chart.gameObject.SetActive(points.Count > 1);
+            if (points.Count < 2) return;
+            line.drawing.SetPixels32(Chart.Draw(points, new Color32(255, 255, 255, 220), new Color32(255, 255, 255, 40)));
+            line.drawing.Apply();
+            SGModUIResources.SetTooltip(line.chart, Chart.Told(line.tip.history, points));
+        }
+
+        void DropCharts()
+        {
+            foreach (Line line in lines) Destroy(line.drawing);
+            lines.Clear();
         }
 
         static int Place(List<string> order, Tip tip) { int place = order.IndexOf(tip.id); return place < 0 ? order.Count : place; }
 
         Line NewLine(int index)
         {
-            const float RowSpace = 78, Text = Inner - 40 - 216;
+            const float RowSpace = 78, Text = Inner - 40 - 216 - Chart.Width - 16;
             SGModUIResources kit = SGModUIResources._;
             RectTransform row = SGModUIResources.CreateContainer(overviewPage, "Tip", 0, index * RowSpace, Inner, RowSpace - 8);
             Line line = new Line { row = row.gameObject };
@@ -176,15 +239,95 @@ namespace ClaudeBridge
             line.advice = kit.CreateLabel(row, "", 40, 36, Text, 32, 22);
             line.title.richText = line.advice.richText = false;
             line.advice.color = ColorManager._.darkWhiteSG;
-            line.show = kit.CreateButton(row, "Show", Inner - 208, 6, 100, 56, () => { if (line.tip?.at != null) GoTo(line.tip.at); }, 24);
-            kit.CreateButton(row, "Ask", Inner - 100, 6, 100, 56, () =>
-            {
-                if (line.tip == null) return;
-                Tip tip = line.tip;
-                Ask("tip", tip.name + ": " + tip.number + ". " + tip.advice + ". Why, and what should I do?", tip.at);
-                ShowTab(true);
-            }, 24);
+            line.drawing = new Texture2D(Chart.Width, Chart.Height, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            line.chart = SGModUIResources.CreateContainer(row, "Chart", Inner - 216 - Chart.Width, 8, Chart.Width, Chart.Height).gameObject.AddComponent<UnityEngine.UI.RawImage>();
+            line.chart.texture = line.drawing;
+            Told(kit.CreateButton(row, "Details", Inner - 216, 6, 120, 56, () => { if (line.tip != null) { detailed = line.tip.id; ShowTab(false); } }, 24), "What is behind this tip: every part of it, the places on the map, and what to do");
+            Told(kit.CreateButton(row, "Ask", Inner - 88, 6, 88, 56, () => AskAbout(line.tip), 24), "Ask the AI why this is so, and what you should do");
             return line;
+        }
+
+        // ---------------------------------------------------------------- The details of one tip
+
+        // The numbers follow the game's day. Rows only come, go or move when the details open and at the start of a month, as in the overview
+        void ShowDetails(bool rebuild)
+        {
+            nextTips = Time.unscaledTime + RefreshSeconds;
+            if (!rebuild && detailDay == World._.day && detailMonth == World._.totalMonths) return;
+            bool opened = rebuild;
+            rebuild |= detailMonth != World._.totalMonths || detailRows.ContainsKey("none");
+            detailDay = World._.day;
+            detailMonth = World._.totalMonths;
+            string tip = detailed;
+            detailTitle.text = lines.Find(line => line.tip?.id == tip)?.tip.name ?? "";
+            List<Detail> details = City.Try("details of " + tip, () => Overview.Details(tip), new List<Detail>());
+            if (rebuild)
+            {
+                foreach (DetailRow old in detailRows.Values) { old.row.gameObject.SetActive(false); Destroy(old.row.gameObject); }
+                detailRows.Clear();
+                if (details.Count == 0) details.Add(new Detail { key = "none", level = Tips.Neutral, title = "No details now", text = "The game gave no numbers for this" });
+            }
+            foreach (Detail detail in details)
+            {
+                if (!detailRows.TryGetValue(detail.key, out DetailRow row))
+                {
+                    if (!rebuild) continue;
+                    detailRows[detail.key] = row = NewDetailRow(detail.at != null);
+                }
+                Fill(row, detail);
+            }
+            if (!opened) return;
+            detailScroll.StopMovement();
+            detailList.anchoredPosition = Vector2.zero;
+        }
+
+        const float DetailWidth = Inner - 60, ShowWidth = 100; // Beside the scroll bar
+
+        DetailRow NewDetailRow(bool place)
+        {
+            SGModUIResources kit = SGModUIResources._;
+            float left = place ? 76 : 36, width = DetailWidth - left - (place ? ShowWidth + 16 : 0);
+            DetailRow made = new DetailRow { row = SGModUIResources.AddRow(detailList, 64) };
+            made.light = kit.CreateImage(made.row, null, left - 32, 8, 16, 28);
+            made.title = kit.CreateLabel(made.row, "", left, 0, width, 40, place ? 24 : 28, TextAlignmentOptions.TopLeft, true);
+            made.text = kit.CreateLabel(made.row, "", left, 40, width, 32, 22, TextAlignmentOptions.TopLeft, true);
+            made.title.richText = made.text.richText = false;
+            made.text.color = ColorManager._.darkWhiteSG;
+            if (place) Told(kit.CreateButton(made.row, "Show", DetailWidth - ShowWidth, 4, ShowWidth, 48, () => { if (made.detail?.at != null) GoTo(made.detail.at); }, 24), "Move the camera to this place");
+            return made;
+        }
+
+        static void Fill(DetailRow row, Detail detail)
+        {
+            row.detail = detail;
+            row.light.color = Colour(detail.level);
+            row.title.text = detail.title;
+            row.text.text = detail.text;
+            float left = detail.at != null ? 76 : 36, width = DetailWidth - left - (detail.at != null ? ShowWidth + 16 : 0);
+            float title = row.title.GetPreferredValues(detail.title, width, 0).y + 4, text = detail.text == "" ? 0 : row.text.GetPreferredValues(detail.text, width, 0).y + 4;
+            SGModUIResources.Place(row.title, left, 4, width, title);
+            SGModUIResources.Place(row.text, left, 4 + title, width, text);
+            row.row.GetComponent<UnityEngine.UI.LayoutElement>().preferredHeight = Mathf.Max(detail.at != null ? 56 : 40, title + text + 12);
+        }
+
+        static Color Colour(int level)
+        {
+            ColorManager colors = ColorManager._;
+            return level == Tips.Act ? colors.lightRedSG : level == Tips.Look ? colors.lightGoldSG : level == Tips.Good ? colors.lightGreenSG : colors.darkWhiteSG;
+        }
+
+        // Every button of the guide says what it does
+        static UnityEngine.UI.Button Told(UnityEngine.UI.Button button, string tooltip)
+        {
+            if (button != null) SGModUIResources.SetTooltip(button, tooltip);
+            return button;
+        }
+
+        void AskAbout(Tip tip)
+        {
+            if (tip == null) return;
+            Ask("tip", tip.name + ": " + tip.number + ". " + tip.advice + ". Why, and what should I do?", tip.at);
+            ShowTab(true);
         }
 
         static void GoTo(float[] at)
@@ -198,6 +341,7 @@ namespace ClaudeBridge
         void Closed()
         {
             if (open == this) open = null;
+            DropCharts();
             spot = null;
             freeKeys = true;
             Draw();
@@ -215,17 +359,17 @@ namespace ClaudeBridge
             return new Rect(low.x, Screen.height - high.y, high.x - low.x, high.y - low.y);
         }
 
-        // The game doesn't zoom with the mouse over a window. Over this one it does, except on a talk that is long enough to scroll
+        // The game doesn't zoom with the mouse over a window. Over this one it does, except on a talk or details that are long enough to scroll
         static bool WheelIsForTheCity()
         {
             if (!(OnScreen() is Rect place)) return false;
             Vector2 mouse = Input.mousePosition;
             if (!place.Contains(new Vector2(mouse.x, Screen.height - mouse.y))) return false;
-            if (!open.asking) return true; // Nothing to scroll on the overview
-            RectTransform view = open.scroll.viewport;
+            if (!open.asking && open.detailed == null) return true; // Nothing to scroll on the overview
+            RectTransform view = open.asking ? open.scroll.viewport : open.detailScroll.viewport, list = open.asking ? open.rows : open.detailList;
             Canvas canvas = open.window.GetComponentInParent<Canvas>().rootCanvas;
             Camera camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
-            return open.rows.rect.height <= view.rect.height + 1 || !RectTransformUtility.RectangleContainsScreenPoint(view, mouse, camera);
+            return list.rect.height <= view.rect.height + 1 || !RectTransformUtility.RectangleContainsScreenPoint(view, mouse, camera);
         }
 
         // Apart from the other patches: without it only this kind of zooming is missing
@@ -245,17 +389,31 @@ namespace ClaudeBridge
         void AddRow(bool player, string text)
         {
             if (open != this) return;
+            NewRow((player ? "You: " : "Claude: ") + text, player ? ColorManager._.lightGoldSG : (Color?)null);
+        }
+
+        // The last steps in one row under the question. Straight after asking it says that the question is on its way
+        void ShowWork()
+        {
+            if (open != this) return;
+            if (workRow != null) { workRow.gameObject.SetActive(false); Destroy(workRow.gameObject); workRow = null; }
+            if (waitingFor == null) return;
+            workRow = NewRow(steps.Count == 0 ? "Your question is sent. Waiting for Claude to pick it up" : string.Join("\n", steps), ColorManager._.darkWhiteSG);
+        }
+
+        RectTransform NewRow(string shown, Color? color)
+        {
             float width = Inner - 80;
-            string shown = (player ? "You: " : "Claude: ") + text;
             RectTransform row = SGModUIResources.AddRow(rows, 64);
             TextMeshProUGUI label = SGModUIResources._.CreateLabel(row, "", 8, 0, width, 64, 30, TextAlignmentOptions.TopLeft, true);
             label.richText = false; // Written by an AI: shown as it is
             label.text = shown;
-            if (player) label.color = ColorManager._.lightGoldSG;
+            if (color != null) label.color = color.Value;
             float height = Mathf.Max(48, label.GetPreferredValues(shown, width, 0).y + 16);
             SGModUIResources.Place(label, 8, 0, width, height);
             row.GetComponent<UnityEngine.UI.LayoutElement>().preferredHeight = height;
             scrollDown = 2;
+            return row;
         }
 
         void Say(bool player, string text)
@@ -270,7 +428,7 @@ namespace ClaudeBridge
             if (open != this) return;
             string place = spot is Vector3 at ? "Here = x " + Mathf.RoundToInt(at.x) + ", z " + Mathf.RoundToInt(at.z) + ".  " : "";
             askTab.GetComponentInChildren<TextMeshProUGUI>(true).text = unread ? "Ask Claude (new answer)" : "Ask Claude";
-            status.text = place + (waitingFor == null ? "" : Time.unscaledTime - askedAt < SlowSeconds ? "Claude is looking at your city..." : "No answer yet. Is the AI running and listening?");
+            status.text = place + (waitingFor == null ? "" : Time.unscaledTime - heardAt > SlowSeconds ? "Nothing heard for a while. Is the AI running and listening?" : (steps.Count == 0 ? "Sent, " : "Claude is working, ") + Mathf.FloorToInt(Time.unscaledTime - askedAt) + " s");
         }
 
         // ---------------------------------------------------------------- Asking
@@ -287,8 +445,11 @@ namespace ClaudeBridge
         {
             freeKeys = true;
             waitingFor = Guid.NewGuid().ToString("N").Substring(0, 12);
-            askedAt = Time.unscaledTime;
+            askedAt = heardAt = Time.unscaledTime;
+            steps.Clear();
+            if (workRow != null) { workRow.gameObject.SetActive(false); Destroy(workRow.gameObject); workRow = null; }
             Say(true, text);
+            ShowWork();
             ShowStatus();
             runner.RequestExport(true); // The AI must see the city as it is now, also while the game is paused
             BridgeFiles.Write(Path.Combine(runner.folder, "question.json"), new Dictionary<string, object>
@@ -313,7 +474,17 @@ namespace ClaudeBridge
             lastAnswer = id;
             string text = ((string)answer["text"] ?? "").Trim();
             if (text.Length > MaxText) text = text.Substring(0, MaxText) + "...";
-            if ((string)answer["replyTo"] == waitingFor) waitingFor = null;
+            string progressFor = (string)answer["progressFor"];
+            if (progressFor != null)
+            {
+                if (progressFor != waitingFor || text == "") return; // For an older question
+                heardAt = Time.unscaledTime;
+                steps.Add(text);
+                if (steps.Count > MaxSteps) steps.RemoveAt(0);
+                ShowWork();
+                return;
+            }
+            if ((string)answer["replyTo"] == waitingFor) { waitingFor = null; ShowWork(); }
 
             marks.Clear();
             labels.Clear();
@@ -355,6 +526,7 @@ namespace ClaudeBridge
         void OnDestroy()
         {
             if (open == this) open = null;
+            DropCharts();
             drawing?.Dispose();
         }
     }

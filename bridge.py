@@ -53,7 +53,7 @@ def read(name, attempts=20):
 # Commands that can tell their price without doing anything
 QUOTED = {"add_road", "remove_road", "change_road", "remove_lot", "zone", "zone_row", "expand_service", "add_bus_line", "set_tax", "set_land_tax", "set_tickets", "set_school", "set_roundabout", "edit_lot",
           "add_park", "remove_park", "add_plaza", "remove_plaza", "add_pond", "add_trees", "remove_trees"}
-HARMLESS = {"inspect_lot", "inspect_junction", "probe", "export", "say", "look_at"}
+HARMLESS = {"inspect_lot", "inspect_junction", "inspect_tip", "probe", "export", "say", "look_at"}
 BIG_CHANGE = 5      # So many roads and buildings taken down at once call for a save first
 
 

@@ -2,9 +2,9 @@
 
 A code mod for Citystate Metropolis that lets an outside program, such as Claude, read a running city and build in it. The mod and the program exchange JSON files in a folder on your own PC. The mod opens no network connection.
 
-There are two ways to use it. The program can build for you, or it can [guide you](GUIDE.md): you ask for advice in a window in the game, and build yourself. That window also has eight tips about your city that need no AI.
+There are two ways to use it. The program can build for you, or it can [guide you](GUIDE.md): you ask for advice in a window in the game, and build yourself. That window also has eight tips about your city, with details and charts, that need no AI.
 
-This is an unofficial, player-made mod. Version 0.18 **needs game version 2.0 or later**. Several new parts have not really been tried in a city yet: the [changelog](CHANGELOG.md) lists them.
+This is an unofficial, player-made mod. Version 0.19 **needs game version 2.0 or later**. Several new parts have not really been tried in a city yet: the [changelog](CHANGELOG.md) lists them.
 
 ## What it can do
 

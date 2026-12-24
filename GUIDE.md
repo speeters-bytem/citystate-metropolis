@@ -18,7 +18,9 @@ The second way to use the bridge. In the first one the AI sends orders and build
 
 ## The window
 
-Two tabs. **Overview** has eight tips with their numbers, the worst on top. The mod works them out itself (`Tips.cs`), also when no AI is running; `state.json` has the same list under `tips`. **Ask Claude** is the talk with you. "Ask" beside a tip sends that tip as a question of the kind `tip`: say what is behind the number in this city, and give the first step. Don't repeat the tip.
+Two tabs. **Overview** has eight tips with their numbers, the worst on top. The mod works them out itself (`Tips.cs`), also when no AI is running; `state.json` has the same list under `tips`. "Details" beside a tip opens what is behind it (`Details.cs`): each part by itself, the places with a "Show" button, and what to do. The command `inspect_tip` gives you the same details; it only reads. The small chart beside a tip shows its figure over the last 24 months, from the second month that the mod keeps. **Ask Claude** is the talk with you. "Ask" beside a tip sends that tip as a question of the kind `tip`: say what is behind the number in this city, and give the first step. Don't repeat the tip.
+
+A warning in `state.json` that homes, jobs and construction stand still means that the game window is minimized. Tell the player first: the figures of those months say nothing about the city.
 
 How the city develops: `python bridge.py trend` shows the figures that the mod keeps every month. Use it before you call something a trend.
 
@@ -27,9 +29,10 @@ How the city develops: `python bridge.py trend` shows the figures that the mod k
 The player presses G (it can be changed in Settings > Input) and asks in the window: what next, what here, "Done, check it", or a question of their own. "Here" is the ground under the mouse when they pressed the key. The window works with "Accept commands" off, so the player can be sure that nothing is built for them. When the player closes the window, the marks go too, and nothing on the screen tells them about a new answer: it is there when they open it again.
 
 1. `python guide.py wait` in the background: it ends when the player asks something, and prints the question with the state of the city. After "Done" it also prints what changed since the last step.
-2. Answer with `python guide.py answer "text" --at X Z "label" --step "the step in one line"`. `--at` marks a spot on the ground, at most 8. `--step` remembers the city for the check; leave it out when the answer is no step. Keep the text under about 80 words: the player reads it while playing.
-3. Start `wait` again at once. Without it nobody hears the player. It also stops when the session that runs it ends: start it again in the next session, and tell the player when you stop listening. A question asked in between is still picked up, as long as the same city stays loaded.
-4. When a step should have worked after some months, look again and say honestly whether it did.
+2. **Keep showing what you are doing until the answer is there.** The player looks at the chat and must see that something happens all the time. `wait` sends the first line by itself. Before every next step, and at least every 10 to 15 seconds, run `python guide.py progress "..."` with what you do now, in a few plain words about the city: "Looking at the queue at x 1700, z -185", "Comparing two places for a school". No commands, file names or guesses at the answer. Do it in the same call as the step itself, so that it costs no time.
+3. Answer with `python guide.py answer "text" --at X Z "label" --step "the step in one line"`. `--at` marks a spot on the ground, at most 8. `--step` remembers the city for the check; leave it out when the answer is no step. Keep the text under about 80 words: the player reads it while playing.
+4. Start `wait` again at once. Without it nobody hears the player. It also stops when the session that runs it ends: start it again in the next session, and tell the player when you stop listening. A question asked in between is still picked up, as long as the same city stays loaded.
+5. When a step should have worked after some months, look again and say honestly whether it did.
 
 ## The loop, in a chat
 

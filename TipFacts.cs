@@ -22,6 +22,10 @@ namespace ClaudeBridge
             [ServiceType.Elementary] = "elementary school", [ServiceType.HighSchool] = "high school", [ServiceType.University] = "university", [ServiceType.Hospital] = "hospital", [ServiceType.Police] = "police station"
         };
 
+        // One of them, for a row in the details
+        static readonly Dictionary<EstateType, string> singles = kinds.ToDictionary(pair => pair.Key, pair => pair.Value.EndsWith("factories") ? pair.Value.Replace("factories", "factory") : pair.Value.TrimEnd('s'));
+        static readonly string[] plants = { "power plant", "water pump", "waste site" };
+
         public static void Reset() => distanceMonth = -1;
 
         public static List<Tip> Tips()
@@ -37,7 +41,18 @@ namespace ClaudeBridge
             int drivers = 0;
             foreach (LotUnit home in City.Lots())
             {
-                if (home.rci != RCI.R || home.data.households == null) continue;
+                (double metres, int count) = ToWork(home);
+                all += metres;
+                drivers += count;
+            }
+            return drivers == 0 ? (float?)null : (float)(all / drivers);
+        }
+
+        static (double metres, int drivers) ToWork(LotUnit home)
+        {
+            double all = 0;
+            int drivers = 0;
+            if (home.rci == RCI.R && home.data.households != null)
                 foreach (LotHousehold household in home.data.households)
                 {
                     if (household.members == 0 || household.commute != (byte)Commute.Car || household.workLotIndex < 0 || household.GetWorkingMembers(household.members) == 0) continue;
@@ -46,8 +61,70 @@ namespace ClaudeBridge
                     all += Utils.Distance2D(home.data.center, work.data.center);
                     drivers++;
                 }
+            return (all, drivers);
+        }
+
+        // ---------------------------------------------------------------- The details of one tip
+
+        public static List<Detail> Details(string tip) => ClaudeBridge.Details.Make(tip, ReadDetails(tip));
+
+        static DetailFacts ReadDetails(string tip)
+        {
+            DetailFacts facts = new DetailFacts { tip = Read(), taxes = Budget._.totalTaxRevenue, landTax = Budget._.landTaxIncome, expenses = Budget._.totalExpenses, roads = Budget._.roadsUpkeep, parks = Budget._.parksUpkeep };
+            if (tip == "money" || tip == "utilities") facts.utilities = City.Try("utilities for the details", Utilities.ForDetails, facts.utilities);
+            if (tip == "traffic") facts.roadsToLookAt = City.Try("roads for the details", Traffic.ForDetails, facts.roadsToLookAt);
+            if (tip == "star") facts.goals = City.Try("goals for the details", Milestones.ForDetails, facts.goals);
+            if (tip == "work" || tip == "empty")
+                foreach (Estate estate in World._.estateManager.estates)
+                    if (estate.rci != RCI.R && kinds.TryGetValue(estate.estate, out string wanted)) facts.wanted.Add(new DetailFacts.Wanted { kind = wanted, demand = estate.demand, tax = estate.taxRate });
+            foreach (LotUnit lot in City.Lots())
+            {
+                LotData data = lot.data;
+                DetailFacts.Place place = new DetailFacts.Place { workers = data.workers, jobs = data.jobs, at = new[] { data.center.x, data.center.z } };
+                if (lot.rci == RCI.S)
+                {
+                    if (data.state != LotState.Built) continue;
+                    place.used = data.residents;
+                    place.capacity = lot.GetServiceCapacity();
+                    place.load = place.capacity > 0 ? place.used / place.capacity : 0;
+                    place.cost = (int)data.GetServiceCost(data.workers);
+                    place.funding = data.budget;
+                    if (lot.estate == EstateType.EDU) place.context = lot.realtime.socioEconomic;
+                    int plant = lot.estate == EstateType.POW ? 0 : lot.estate == EstateType.WAT ? 1 : lot.estate == EstateType.WAS ? 2 : -1;
+                    if (services.TryGetValue((ServiceType)data.service, out place.kind))
+                    {
+                        // As the game's Expand button: one step higher, as long as this kind may get that high
+                        int floors = EstateUtils.NextFloors(lot.estate, data.floorsReal);
+                        if (floors <= EstateUtils.ServiceMaxFloors(data.service))
+                        {
+                            place.more = lot.GetServiceCapacityAt(floors) - lot.GetServiceExpectedCapacity();
+                            place.price = lot.ConstructionPrice(floors) - lot.ConstructionPrice(data.floorsReal);
+                        }
+                        facts.services.Add(place);
+                    }
+                    else if (plant >= 0 && plant < facts.utilities.Count) { place.kind = plants[plant]; facts.utilities[plant].plants.Add(place); }
+                    continue;
+                }
+                if (!kinds.TryGetValue(lot.estate, out string kind)) continue;
+                place.kind = singles[lot.estate];
+                if (data.IsAbandoned())
+                {
+                    place.kind = kind;
+                    place.why = data.state.ToString().Replace("Abandoned", "");
+                    place.amount = data.xSize * data.zSize * data.floorsReal;
+                    facts.empty.Add(place);
+                }
+                else if (lot.rci != RCI.R) { if (data.state == LotState.Built) facts.businesses.Add(place); }
+                else if (tip == "distance")
+                {
+                    (double metres, int drivers) = ToWork(lot);
+                    if (drivers == 0) continue;
+                    place.amount = (float)(metres / drivers);
+                    place.used = drivers;
+                    facts.homes.Add(place);
+                }
             }
-            return drivers == 0 ? (float?)null : (float)(all / drivers);
+            return facts;
         }
 
         public static TipFacts Read()

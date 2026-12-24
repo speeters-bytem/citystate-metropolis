@@ -101,7 +101,7 @@ The load on `power`, `water` and `waste`. 1 is full capacity; above 1 is a short
 | `monthsLeft` | How long the capacity lasts at that growth. `null` when the use does not grow |
 | `warning` | A sentence when it is over its limit, or soon will be; otherwise `null` |
 
-`warnings` is the list of those sentences, followed by one for each of up to six roads that are jammed or close to it. The road warnings start after a minute of driving, so there are none just after a city is loaded. When power or water is over its capacity, the game stops all new building.
+`warnings` starts with a sentence when homes, jobs, schools and construction stand still, which happens while the game window is minimized. The figures of such months say nothing about the city. Then come those sentences, followed by one for each of up to six roads that are jammed or close to it. The road warnings start after a minute of driving, so there are none just after a city is loaded. When power or water is over its capacity, the game stops all new building.
 
 ### tips
 
@@ -111,6 +111,7 @@ The overview of the guide window, the worst first. The list is empty just after 
 |---|---|
 | `id` | `money`, `utilities`, `traffic`, `work`, `services`, `empty`, `distance` or `star` |
 | `name`, `number`, `advice` | The texts in the window |
+| `history` | The figure of the [city history](#city-history) that its chart shows, or `null` |
 | `level` | 0 good, 1 neutral, 2 look at it, 3 act now |
 | `at` | `[x, z]` of the worst place, or `null` when it is about the whole city |
 

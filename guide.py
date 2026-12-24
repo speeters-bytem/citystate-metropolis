@@ -3,6 +3,7 @@
   python guide.py wait                 wait for a question from the game, then print it with the state of the city
   python guide.py answer "text" [--at X Z "label"]... [--step "the advice in one line"]
                                        answer in the game, mark spots there, and remember the city for a later check
+  python guide.py progress "text"      show in the game what you are doing now, while the player waits for the answer
   python guide.py look                 how the city is doing, what is weak, and what is near the mouse
   python guide.py start "the advice"   remember the city as it is now, before the player starts on a step
   python guide.py check                what changed since then: roads, lots, taxes, scores
@@ -150,12 +151,34 @@ def wait():
                 break
         time.sleep(0.5)
     ASKED.write_text(json.dumps(question), encoding="utf-8")
+    progress("I have your question. Reading the numbers of your city now")
     print(f"The player asks ({question['kind']}): {question['text']}")
     if question["at"]: print(f"Here means {spot(question['at'])}")
     if question["kind"] == "done" and STEP.exists():
         check_step()
         print()
     look(question["at"])
+
+
+def put(message):
+    """Hands a message to the game, which looks for a new one twice a second."""
+    path = bridge.bridge_folder() / "guide.json"
+    message = {"id": uuid.uuid4().hex[:12], "city": bridge.read("state.json")["city"], **message}
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(message), encoding="utf-8")
+    for attempt in range(40):
+        try: return os.replace(temporary, path)
+        except PermissionError: time.sleep(0.05)   # The game is reading it
+    sys.exit("The game did not let go of guide.json. Try again.")
+
+
+def progress(text):
+    """What the AI is doing now. It answers nothing, so the question stays open, and the marks of the last answer stay."""
+    question = json.loads(ASKED.read_text(encoding="utf-8")) if ASKED.exists() else {}
+    last = peek("guide.json")
+    if not question or last.get("replyTo") == question["id"]: return print("No question is open, so nothing was shown")
+    same = last.get("city") == question["city"]
+    put({"replyTo": last.get("replyTo"), "progressFor": question["id"], "text": text[:120], "marks": last.get("marks", []) if same else []})
 
 
 def answer(arguments):
@@ -165,11 +188,7 @@ def answer(arguments):
     parser.add_argument("--step")
     given = parser.parse_args(arguments)
     question = json.loads(ASKED.read_text(encoding="utf-8")) if ASKED.exists() else {}
-    path = bridge.bridge_folder() / "guide.json"
-    message = {"id": uuid.uuid4().hex[:12], "city": bridge.read("state.json")["city"], "replyTo": question.get("id"), "text": given.text,
-               "marks": [{"at": [float(x), float(z)], "label": label} for x, z, label in given.at]}
-    path.with_suffix(".tmp").write_text(json.dumps(message), encoding="utf-8")
-    os.replace(path.with_suffix(".tmp"), path)
+    put({"replyTo": question.get("id"), "text": given.text, "marks": [{"at": [float(x), float(z)], "label": label} for x, z, label in given.at]})
     print("Sent to the game")
     if given.step: start(given.step)
 
@@ -186,6 +205,7 @@ if __name__ == "__main__":
     match sys.argv[1:]:
         case ["wait"]: wait()
         case ["answer", *arguments]: answer(arguments)
+        case ["progress", text]: progress(text)
         case ["look"]: look()
         case ["start", advice]: start(advice)
         case ["check"]: check_step()

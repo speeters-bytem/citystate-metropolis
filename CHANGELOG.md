@@ -1,12 +1,35 @@
 # Changelog
 
+## 0.19 (2026-12-24)
+
+**Fixed: price requests that did the work for real**
+
+- A command that has no price now refuses `"quote": true` and does nothing. Up to version 0.18 the mod carried it out. **Update the mod, also when you only use the scripts.** Not yet tried in a running city.
+- `set_funding` now supports `quote`, and reports `monthlyBefore` next to `monthly`. **The price request has not been tried in a running city yet.**
+
+**Guide window**
+
+- "Details" beside each tip shows what is behind it: every part by itself, the places with a "Show" button, and what to do. The new command [`inspect_tip`](docs/COMMANDS.md#inspect_tip) gives the same details.
+- Small charts beside the tips show the last 24 months.
+- While you wait for an answer, the talk shows what the assistant is doing, with a timer. `python guide.py progress "..."` sends those lines.
+- The window is up to a quarter larger, fitted to the screen, and every button has a tooltip.
+- The numbers of all tips and details have been checked in a running city. **The look of the window, scrolling and the tooltips are not confirmed yet.**
+
+**Warning when the city stands still**
+
+- While the game window is minimized, homes, jobs, schools and construction stand still, but time, cars and money go on. `warnings` now says so. **Not yet tried with a window that was really minimized.** Another window in front of the game is fine.
+
+**Now confirmed in the game, on 2.0**
+
+- `set_tax`, `set_funding`, `expand_service`, and zoning a shop.
+
 ## 0.18 (2026-12-24)
 
-**Known problem: some commands ignore `"quote": true` and do the work for real**
+**Known problem: some commands ignore `"quote": true` and do the work for real. Fixed in 0.19**
 
 - This holds for version 0.18 of the mod and all earlier ones, and for these commands: `set_funding`, `move_fund`, `repay_loan`, `add_props`, `remove_props`, `remove_pond`, `remove_bus_line`, `rethink_trips`, `swap_jobs`, `set_signals`, `set_lanes`, `move_junction`, `set_road_curve`, `set_speed` and `save_city`. Some of them move money or cannot be undone. Do not send them with `quote`.
 - **Get the newest `bridge.py`.** Since a later update on 2026-12-24 it refuses such a request before it reaches the game. A program that writes `commands.json` itself is not protected.
-- The mod itself is to be fixed in the next version.
+- The mod itself is fixed in version 0.19.
 
 **Guide window**
 
@@ -47,7 +70,7 @@
 - `set_land_tax`, with a forecast. `set_tickets` makes bus lines free. `set_school` sets how a private school is paid. `zone` takes `PrivateElementary` and `PrivateHighSchool`. Bus streets have `busStreet` in `roadStyles`. **Not really carried out in the game yet:** asking for the price or effect works for `set_land_tax` and zoning a private school. `set_school` and building a bus street have not been tried at all.
 - `edit_lot` changes the building, parking, height limit, classes or colour of a finished lot while its building stays, and `inspect_lot` shows its layout. **`edit_lot` has only been tried with `quote`.**
 - `add_park`, `add_plaza`, `add_pond` and `add_trees`, and a command to remove each. **None of these has really been carried out yet.** Prices worked for parks, plazas and trees. A pond has only been refused, on a slope.
-- Zoning new offices has worked on 2.0. `set_tax` and `change_road` worked on 1.2. **On 2.0 only their price or forecast has been tried.**
+- Zoning new offices has worked on 2.0. `change_road` worked on 1.2. **On 2.0 only its price has been tried.**
 - `state.json`: `greenery`, `landTax` and `landTaxIncome`, `tickets` and `freeTickets` per bus line, `roundabout` per junction, `busStreet` per road style and `parkKind` per prop. `lots.json`: `schoolMode`, `tiles`, `landTax` and `landTaxPoints`.
 
 **Traffic**

@@ -19,7 +19,7 @@ namespace ClaudeBridge
 {
     public class BridgeMod : SGCodeMod
     {
-        public const string Version = "0.18"; // As in mod.json. Scripts ask for it before they use what an older mod would misread
+        public const string Version = "0.19"; // As in mod.json. Scripts ask for it before they use what an older mod would misread
 
         [Serializable]
         public class Settings { public bool acceptCommands = true; public bool chargeBudget = true; public bool pauseWhenBroke = true; public bool showPosition = true; public bool showDate = true; public bool followWork = true; public bool showCaptions = true; public bool warnUtilities = true; public bool warnTraffic = true; public bool calmLoad = true; public bool guide = true; }
@@ -48,6 +48,7 @@ namespace ClaudeBridge
                 City.Try("traffic warning", () => { Traffic.Announce(settings.warnTraffic); return true; });
                 runner.RequestExport(true);
             };
+            SGModAPI.PassCompleted += Standstill.Passed;
             SGModAPI.TrafficUpdated += () => { if (runner == null) return; runner.SampleFlow(); City.Try("traffic figures", () => { Traffic.Sample(); return true; }); };
         }
 
@@ -62,6 +63,7 @@ namespace ClaudeBridge
         public override void OnCityReady(bool loadedFromSave)
         {
             Loading.parked = 0;
+            Standstill.Passed();
             if (loadedFromSave && settings.calmLoad) City.Try("calm loading", () => { Loading.KeepShoppersInside(); return true; });
             if (loadedFromSave && settings.calmLoad) City.Try("spread departures", () => { Log("Spread the departures of " + Loading.SpreadDepartures() + " parked commuters."); return true; });
             if (Loading.parked > 0) Log("Kept " + Loading.parked + " shoppers in the shops: loading had put their cars on the road.");
@@ -281,7 +283,7 @@ namespace ClaudeBridge
             SGModAPI.Notify("Claude: " + done + " done" + (impossible > 0 ? ", " + impossible + " not possible here" : ""), 3);
         }
 
-        static string[] Warnings() => City.Try("warnings", Utilities.Warnings, new string[0]).Concat(City.Try("traffic warnings", Traffic.Warnings, new string[0])).ToArray();
+        static string[] Warnings() => City.Try("standstill", Standstill.Warnings, new string[0]).Concat(City.Try("warnings", Utilities.Warnings, new string[0])).Concat(City.Try("traffic warnings", Traffic.Warnings, new string[0])).ToArray();
 
         void WriteResults(string status, string message)
         {
@@ -295,8 +297,17 @@ namespace ClaudeBridge
             BridgeFiles.Write(Path.Combine(folder, "results.json"), file, mod);
         }
 
+        // Commands that answer a "quote" without doing anything, and those that never change the city. The others must refuse a quote, not carry it out
+        static readonly HashSet<string> quotable = new HashSet<string>
+        {
+            "add_road", "change_road", "remove_road", "zone", "zone_row", "add_park", "remove_park", "add_plaza", "remove_plaza", "add_pond", "add_trees", "remove_trees", "remove_lot", "edit_lot",
+            "set_tax", "set_land_tax", "set_tickets", "set_school", "set_roundabout", "expand_service", "set_funding", "add_bus_line",
+            "inspect_lot", "inspect_junction", "inspect_tip", "probe", "export", "say", "look_at"
+        };
+
         void Execute(JObject command, Dictionary<string, object> data, out string error)
         {
+            if (((bool?)command["quote"] ?? false) && !quotable.Contains((string)command["type"])) { error = (string)command["type"] + " can't be quoted. Nothing was done."; return; }
             switch ((string)command["type"])
             {
                 case "add_road": AddRoad(command, data, out error); break;
@@ -337,12 +348,23 @@ namespace ClaudeBridge
                 case "set_signals": Junctions.SetSignals(command, Anchor(command["at"], "at"), data, out error); break;
                 case "set_lanes": Junctions.SetLanes(command, Anchor(command["at"], "at"), data, out error); break;
                 case "inspect_junction": Junctions.Inspect(Anchor(command["at"], "at"), data, out error); break;
+                case "inspect_tip": InspectTip(command, data, out error); break;
                 case "say": Say(command, data, out error); break;
                 case "look_at": LookAt(command, data, out error); break;
                 case "probe": Probe(command, data, out error); break;
                 case "export": error = null; break; // Every batch ends with an export
                 default: error = "Unknown command type: " + (string)command["type"]; break;
             }
+        }
+
+        // The details behind a tip of the guide window, as the player sees them
+        void InspectTip(JObject command, Dictionary<string, object> data, out string error)
+        {
+            error = null;
+            string tip = (string)command["tip"];
+            List<Detail> details = Overview.Details(tip);
+            if (details.Count == 0) error = "No tip '" + tip + "'. See the ids under tips in state.json.";
+            else data["details"] = details;
         }
 
         void AddRoad(JObject command, Dictionary<string, object> data, out string error)

@@ -247,6 +247,9 @@ namespace ClaudeBridge
 
         public static List<(string, float, int)> ForOverview() => Look().Select(one => (one.name, one.load, one.level)).ToList();
 
+        public static List<DetailFacts.Utility> ForDetails() => Look().Select(one => new DetailFacts.Utility
+            { name = one.name, warning = one.warning, used = one.used, capacity = one.capacity, load = one.load, monthsLeft = one.monthsLeft, level = one.level }).ToList();
+
         public static string[] Warnings() => Look().Where(one => one.warning != null).Select(one => one.warning).ToArray();
 
         // On the player's screen once, and again only when it gets worse or comes back
@@ -291,7 +294,20 @@ namespace ClaudeBridge
             facts.cheated = StatsUI._.cheated;
             if (facts.stars >= facts.allStars) return;
             foreach (StatsUI.MilestoneGoal goal in StatsUI.Milestones[facts.stars])
-                if (!goal.Met()) facts.goalsLeft.Add(Loc._.Text(goal.label) + " (now " + goal.value().ToString("#,0.#", System.Globalization.CultureInfo.InvariantCulture) + goal.unit + ")");
+                if (!goal.Met()) facts.goalsLeft.Add(Loc._.Text(goal.label) + " (now " + Now(goal) + ")");
+        }
+
+        static string Now(StatsUI.MilestoneGoal goal) => goal.value().ToString("#,0.#", System.Globalization.CultureInfo.InvariantCulture) + goal.unit;
+
+        public static List<DetailFacts.Goal> ForDetails()
+        {
+            if (StatsUI._.milestoneStars >= StatsUI.Milestones.Length) return new List<DetailFacts.Goal>();
+            return StatsUI.Milestones[StatsUI._.milestoneStars].Select(goal =>
+            {
+                // The game's own advice, without its markup. A text that is missing comes back as its name
+                string advice = System.Text.RegularExpressions.Regex.Replace(Loc._.Text(goal.advice) ?? "", "<[^>]*>", "").Trim();
+                return new DetailFacts.Goal { text = Loc._.Text(goal.label), now = Now(goal), advice = advice == goal.advice ? "" : advice, met = goal.Met(), target = goal.target, schools = goal.label == "ms_schools" };
+            }).ToList();
         }
     }
 

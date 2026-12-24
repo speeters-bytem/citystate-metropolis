@@ -71,6 +71,15 @@ namespace ClaudeBridge
             return null;
         }
 
+        // The known values of the last months, the oldest first
+        public static List<(int month, double value)> Series(string field, int count)
+        {
+            List<(int month, double value)> points = new List<(int month, double value)>();
+            for (int i = 0; i < months.Count; i++)
+                if (months[i] > months[months.Count - 1] - count && rows[i].TryGetValue(field, out double? value) && value != null) points.Add((months[i], value.Value));
+            return points;
+        }
+
         static Dictionary<string, double?> Figures(TipFacts facts)
         {
             World world = World._;

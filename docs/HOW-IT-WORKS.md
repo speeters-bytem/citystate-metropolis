@@ -48,6 +48,8 @@ The answer goes in `guide.json`, written to a temporary file first and then rena
 }
 ```
 
+With `progressFor` instead of `replyTo`, the text is shown as what the assistant is doing now, and the question stays open.
+
 `id` must be new for every answer. The mod shows at most 2,000 characters and 8 marks. `guide.py answer` does all this for you.
 
 ## Source files
@@ -66,7 +68,9 @@ The answer goes in `guide.json`, written to a temporary file first and then rena
 | `Greenery.cs` | Plazas, ponds, trees, and removing parks |
 | `Swap.cs` | `swap_jobs` |
 | `Guide.cs` | The guide window |
-| `Tips.cs`, `TipFacts.cs` | The tips on the overview, and the numbers behind them |
+| `Tips.cs`, `Details.cs`, `TipFacts.cs` | The tips on the overview, their details, and the numbers behind them |
+| `Chart.cs` | The small charts beside the tips |
+| `Standstill.cs` | The warning when the city stands still |
 | `History.cs` | The main figures of the city, every month |
 | `Loading.cs` | Keeps shoppers at their shop while a city loads |
 | `Services.cs` | Expanding and funding service buildings, and their monthly cost |

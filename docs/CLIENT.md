@@ -57,7 +57,7 @@ Without `stopOnError`, a refused command is reported and the next one still runs
 
 `send` makes a new save first when a plan has five or more `remove_road` and `remove_lot` commands together, a `change_road` or `set_roundabout` with `demolish`, or a `remove_park` or `remove_trees`. It does this at most once per game month, and stops when the save fails. `--no-save` skips it. A save takes tens of megabytes; delete old ones in the game.
 
-`send` refuses a `quote` for a command that has no price, because the mod would carry it out. See [money](COMMANDS.md#rules-for-every-command).
+`send` refuses a `quote` for a command that has no price, because a mod older than 0.19 would carry it out. See [money](COMMANDS.md#rules-for-every-command).
 
 `price`, `save`, `traffic` and `history` need version 0.11 of the mod.
 
@@ -91,6 +91,7 @@ The exit code is 0 when every command was done. It is 1 when something was refus
 |---|---|
 | `python guide.py wait` | Waits until the player asks something in the game, then prints the question and the state of the city |
 | `python guide.py answer "text"` | Answers in the game. Add `--at X Z "label"` to mark a spot, up to 8 times, and `--step "the advice in one line"` to remember the city for a later check |
+| `python guide.py progress "text"` | Shows in the game what you are doing, while the player waits. `wait` sends the first line itself |
 | `python guide.py look` | How the city is doing, what is weak, and what is near the mouse |
 | `python guide.py start "the advice"` | Remembers the city as it is now |
 | `python guide.py check` | What changed since then |

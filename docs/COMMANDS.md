@@ -19,12 +19,12 @@ The coordinates in the examples come from one city. Use your own.
 | Field | Works on | Effect |
 |---|---|---|
 | `allowLoan` | `add_road`, `change_road`, `remove_road`, `set_roundabout`, `remove_lot`, `edit_lot`, `zone`, `zone_row`, `add_park`, `add_plaza`, `add_pond`, `add_trees`, `add_bus_line`, `add_props`, `expand_service` | `true` allows a price above the balance; the game then borrows. Without it the command is refused |
-| `quote` | `add_road`, `change_road`, `remove_road`, `set_roundabout`, `remove_lot`, `edit_lot`, `zone`, `zone_row`, `add_park`, `remove_park`, `add_plaza`, `remove_plaza`, `add_pond`, `add_trees`, `remove_trees`, `add_bus_line`, `expand_service` | `true` reports the price and changes nothing. **Before version 0.11 the mod ignores this for `remove_road` and `remove_lot`, and demolishes**; `bridge.py` checks the version for you. For `set_tax`, `set_land_tax`, `set_tickets` and `set_school` it reports the effect and changes nothing |
+| `quote` | `add_road`, `change_road`, `remove_road`, `set_roundabout`, `remove_lot`, `edit_lot`, `zone`, `zone_row`, `add_park`, `remove_park`, `add_plaza`, `remove_plaza`, `add_pond`, `add_trees`, `remove_trees`, `add_bus_line`, `expand_service`, `set_funding` | `true` reports the price and changes nothing. **Before version 0.11 the mod ignores this for `remove_road` and `remove_lot`, and demolishes**; `bridge.py` checks the version for you. For `set_tax`, `set_land_tax`, `set_tickets` and `set_school` it reports the effect and changes nothing |
 | `maxCost` | `change_road`, `remove_road`, `set_roundabout`, `remove_lot`, `edit_lot`, `zone`, `zone_row`, `add_park`, `add_plaza`, `add_pond`, `add_trees`, `expand_service` | Refuses a higher price |
 
 The price of a road is estimated from its length for the loan check, and charged exactly after it is built.
 
-**Never add `quote` to a command that is not in the table.** Up to version 0.18 the mod ignores it there and carries out the command for real: `set_funding`, `move_fund`, `repay_loan`, `add_props`, `remove_props`, `remove_pond`, `remove_bus_line`, `rethink_trips`, `swap_jobs`, `set_signals`, `set_lanes`, `move_junction`, `set_road_curve`, `set_speed` and `save_city`. The newest `bridge.py` refuses such a request.
+Any other command refuses a `quote` and does nothing. **Up to version 0.18 the mod ignores it and carries out these commands for real:** `set_funding`, `move_fund`, `repay_loan`, `add_props`, `remove_props`, `remove_pond`, `remove_bus_line`, `rethink_trips`, `swap_jobs`, `set_signals`, `set_lanes`, `move_junction`, `set_road_curve`, `set_speed` and `save_city`. `bridge.py` does not send such a request to an older mod.
 
 A `quote` for a road or an expansion is refused when it costs more than the balance, unless the command has `allowLoan`.
 
@@ -44,7 +44,7 @@ A `quote` for a road or an expansion is refused when it costs more than the bala
 | | [`add_plaza`](#add_plaza), [`remove_plaza`](#remove_plaza) | [`set_tickets`](#set_tickets) | |
 | | [`add_pond`](#add_pond), [`remove_pond`](#remove_pond) | | |
 | | [`add_trees`](#add_trees), [`remove_trees`](#remove_trees) | | |
-| | [`set_school`](#set_school) | | |
+| | [`set_school`](#set_school) | | [`inspect_tip`](#inspect_tip) |
 
 ## Roads
 
@@ -369,7 +369,7 @@ Sets the funding slider of one service building. Cost and quality both follow it
 [{"type": "set_funding", "at": [1396.14, -447.27], "percent": 90}]
 ```
 
-Returns `was`, and `monthly`: what the building costs per month now.
+Returns `was`, `monthlyBefore`, and `monthly`: what the building costs per month with the new funding. With `quote`, since version 0.19, it only reports.
 
 ### set_school
 
@@ -581,6 +581,16 @@ Sets the land tax: what every occupied lot pays per month for each of its cells 
 ```
 
 Returns `was`, `rate` or `quotedRate`, and the same forecast as [`set_tax`](#set_tax).
+
+### inspect_tip
+
+Gives the details behind a tip of the guide window, as the player sees them. It changes nothing. `tip` is an `id` from [`tips`](DATA.md#tips).
+
+```json
+[{"type": "inspect_tip", "tip": "services"}]
+```
+
+Returns `details`, a list with for each part `key`, `title`, `text`, `level` (0 good to 3 act now), and `at`: the place `[x, z]`, or `null`.
 
 ### set_speed
 

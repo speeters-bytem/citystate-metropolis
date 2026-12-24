@@ -338,6 +338,13 @@ namespace ClaudeBridge
             if (all.Count > 0) facts.worstRoad = new[] { all[0].at.x, all[0].at.z };
         }
 
+        // The text of the warning without the place it starts with
+        public static List<DetailFacts.Place> ForDetails() => Look().Select(alert =>
+        {
+            string text = alert.text.Substring(alert.text.IndexOf(']') + 1).Trim();
+            return new DetailFacts.Place { kind = "road", why = char.ToUpperInvariant(text[0]) + text.Substring(1), level = alert.level, at = new[] { alert.at.x, alert.at.z } };
+        }).ToList();
+
         // On the player's screen, once per road and again when it gets worse or comes back
         public static void Announce(bool show)
         {

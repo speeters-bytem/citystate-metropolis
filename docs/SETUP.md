@@ -89,8 +89,9 @@ The exchange folder and the options are in `ModSettings\353d434897df4684885a6370
 | "This game version changed the zoning tool" | The mod needs an update for this version of the game |
 | "Nothing was sent. No new homes now" | The client found that the city is not ready. See [the check before new homes](CLIENT.md#the-check-before-new-homes) |
 | "This needs version 0.11 of the mod" | The installed mod is older than the scripts. Update the mod and restart the game |
+| Residents and construction stand still while the days go on | The game window is minimized. Bring it back up; it does not have to be in front |
 | The guide window gets in the way of zooming, or its marks stay | The mod is version 0.17. Update it |
-| The guide window says "No answer yet. Is the AI running and listening?" | An assistant must be running `python guide.py wait`. See [guidance mode](../GUIDE.md) |
+| The guide window says "Is the AI running and listening?" | An assistant must be running `python guide.py wait`. See [guidance mode](../GUIDE.md) |
 | `state.json` stays old on game version 2.0 | The mod is older than 0.15. Update it |
 | `flowMin` and `flowMean` are `null` | No traffic is running yet |
 | A traffic jam soon after loading a save | Update to version 0.13 and check that "Help prevent the jam after loading a city" is on. See [loading a city](#loading-a-city) |

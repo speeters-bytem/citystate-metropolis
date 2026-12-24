@@ -9,6 +9,7 @@ namespace ClaudeBridge
     public class Tip
     {
         public string id, name, number, advice;
+        public string history;              // The figure of the city history for its chart
         public int level;                   // As in Tips: Good, Neutral, Look, Act
         public float[] at;                  // [x, z], where it is worst; null when it is about the whole city
     }
@@ -42,7 +43,7 @@ namespace ClaudeBridge
         const float FewEmpty = 0.05f, ManyEmpty = 0.15f, FreeTraffic = 80, SlowTraffic = 60, Longer = 1.1f;
         const int FewMonths = 6;
         // The player: no service above 95% full. The tip comes earlier, because building takes time
-        const float FullSoon = 0.9f, Full = 1;
+        const double FullSoon = 0.9, Full = 1;
 
         // The worst first; equal ones keep the order they have here
         public static List<Tip> Make(TipFacts facts) =>
@@ -51,7 +52,7 @@ namespace ClaudeBridge
 
         static Tip Money(TipFacts facts)
         {
-            Tip tip = new Tip { id = "money", name = "Money", number = (facts.monthly < 0 ? "-" : "+") + N(Math.Abs(facts.monthly)) + " a month, " + N(facts.balance) + " in the bank" };
+            Tip tip = new Tip { id = "money", history = "balance", name = "Money", number = (facts.monthly < 0 ? "-" : "+") + N(Math.Abs(facts.monthly)) + " a month, " + N(facts.balance) + " in the bank" };
             if (facts.monthly >= 0 && facts.balance >= 0) { tip.advice = "Good: more comes in than goes out"; return tip; }
             double months = facts.monthly < 0 ? facts.balance / -facts.monthly : 0;
             tip.level = facts.balance < 0 || months < FewMonths ? Act : Look;
@@ -65,7 +66,7 @@ namespace ClaudeBridge
             var worst = facts.utilities.OrderByDescending(one => one.level).ThenByDescending(one => one.load).First();
             return new Tip
             {
-                id = "utilities", name = "Power, water, waste", number = string.Join(", ", facts.utilities.Select(one => P(one.load))) + " used",
+                id = "utilities", history = worst.name.ToLowerInvariant(), name = "Power, water, waste", number = string.Join(", ", facts.utilities.Select(one => P(one.load))) + " used",
                 level = worst.level == 0 ? Good : worst.level == 1 ? Look : Act,
                 advice = worst.level == 0 ? "Good: no shortage in sight" : worst.level == 1 ? "Build more " + worst.name.ToLowerInvariant() + " soon" : worst.name + " is short: build it now, before anything else"
             };
@@ -75,7 +76,7 @@ namespace ClaudeBridge
         {
             int roads = facts.jammed + facts.busy;
             double score = Math.Round(facts.traffic); // Judged as it is shown
-            Tip tip = new Tip { id = "traffic", name = "Traffic", number = "score " + N(score) + (roads == 0 ? "" : ", " + facts.jammed + (facts.jammed == 1 ? " road" : " roads") + " jammed, " + facts.busy + " nearly") };
+            Tip tip = new Tip { id = "traffic", history = "scoreTraffic", name = "Traffic", number = "score " + N(score) + (roads == 0 ? "" : ", " + facts.jammed + (facts.jammed == 1 ? " road" : " roads") + " jammed, " + facts.busy + " nearly") };
             tip.level = score < SlowTraffic ? Act : score < FreeTraffic || facts.jammed > 0 ? Look : Good;
             tip.at = facts.worstRoad;
             tip.advice = tip.level == Good && roads == 0 ? "Good: cars drive freely" : tip.at != null ? "Look first at the road at x " + N(tip.at[0], false) + ", z " + N(tip.at[1], false) : "No single road stands out: trips are slow all over";
@@ -84,7 +85,7 @@ namespace ClaudeBridge
 
         static Tip Work(TipFacts facts) => new Tip
         {
-            id = "work", name = "Work", number = facts.unemployment.ToString("0.0", CultureInfo.InvariantCulture) + "% unemployed",
+            id = "work", history = "unemployment", name = "Work", number = facts.unemployment.ToString("0.0", CultureInfo.InvariantCulture) + "% unemployed",
             level = facts.unemployment >= ManyUnemployed ? Act : facts.unemployment > SomeUnemployed ? Look : Good,
             advice = facts.unemployment > SomeUnemployed ? "Add jobs before homes: growth stops near 12%" : "Good up to 5%. Growth stops near 12%"
         };
@@ -93,12 +94,12 @@ namespace ClaudeBridge
         {
             if (facts.services.Count == 0) return new Tip { id = "services", name = "Services", number = "none yet", level = Neutral, advice = "No school, hospital or police station is open" };
             var fullest = facts.services.OrderByDescending(one => one.load).First();
-            int full = facts.services.Count(one => one.load >= FullSoon);
+            int full = facts.services.Count(one => Math.Round(one.load, 2) >= FullSoon); // Judged as it is shown
             return new Tip
             {
-                id = "services", name = "Services", number = "the fullest is at " + P(fullest.load) + ", " + full + " above " + P(FullSoon),
-                level = fullest.load >= Full ? Act : full > 0 ? Look : Good, at = full > 0 ? fullest.at : null,
-                advice = full > 0 ? "Add places first: " + fullest.kind + " at x " + N(fullest.at[0], false) + ", z " + N(fullest.at[1], false) : "Good: schools, hospitals and police have room"
+                id = "services", history = "fullestService", name = "Services", number = "the fullest is at " + P(fullest.load) + ", " + full + " at " + P(FullSoon) + " or more",
+                level = Math.Round(fullest.load, 2) >= Full ? Act : full > 0 ? Look : Good, at = full > 0 ? fullest.at : null,
+                advice = full > 0 ? "More places needed: " + fullest.kind + " near x " + N(fullest.at[0], false) + ", z " + N(fullest.at[1], false) : "Good: schools, hospitals and police have room"
             };
         }
 
@@ -106,7 +107,7 @@ namespace ClaudeBridge
         {
             int count = facts.empty.Count;
             float share = count == 0 ? 0 : (float)count / Math.Max(1, facts.buildings);
-            Tip tip = new Tip { id = "empty", name = "Empty buildings", number = count + " of " + N(facts.buildings), level = share >= ManyEmpty && count >= 3 ? Act : share >= FewEmpty && count >= 3 ? Look : Good };
+            Tip tip = new Tip { id = "empty", history = "emptyBuildings", name = "Empty buildings", number = count + " of " + N(facts.buildings), level = share >= ManyEmpty && count >= 3 ? Act : share >= FewEmpty && count >= 3 ? Look : Good };
             if (count == 0) { tip.advice = "Good: every building is in use"; return tip; }
             var most = facts.empty.GroupBy(one => one).OrderByDescending(group => group.Count()).First();
             string kind = most.Key.kind;
@@ -120,7 +121,7 @@ namespace ClaudeBridge
         {
             if (facts.metresToWork == null) return null;
             float now = facts.metresToWork.Value;
-            Tip tip = new Tip { id = "distance", name = "Way to work", number = N(now) + " m on average for drivers", advice = "Whether it gets longer shows after a month" };
+            Tip tip = new Tip { id = "distance", history = "metresToWork", name = "Way to work", number = N(now) + " m on average for drivers", advice = "Whether it gets longer shows after a month" };
             if (facts.metresBefore == null) return tip;
             string ago = N(facts.metresBefore.Value) + " m " + (facts.monthsBetween == 1 ? "a month" : facts.monthsBetween + " months") + " ago";
             bool longer = now > facts.metresBefore * Longer;
@@ -131,14 +132,14 @@ namespace ClaudeBridge
 
         static Tip Star(TipFacts facts)
         {
-            Tip tip = new Tip { id = "star", name = "Next star", level = Neutral, number = facts.stars + " of " + facts.allStars + " earned" };
+            Tip tip = new Tip { id = "star", history = "population", name = "Next star", level = Neutral, number = facts.stars + " of " + facts.allStars + " earned" };
             if (facts.stars >= facts.allStars) { tip.level = Good; tip.advice = "Good: you have them all"; return tip; }
             tip.number += facts.goalsLeft.Count == 0 ? "" : ", " + facts.goalsLeft.Count + (facts.goalsLeft.Count == 1 ? " goal" : " goals") + " left";
             tip.advice = facts.cheated ? "No stars in a city with cheats" : facts.goalsLeft.Count == 0 ? "All goals are met: it comes at the start of a month" : facts.goalsLeft[0]; // One fits; "Ask" and state.json have the rest
             return tip;
         }
 
-        static string P(float share) => Math.Round(share * 100).ToString(CultureInfo.InvariantCulture) + "%";
+        static string P(double share) => Math.Round(share * 100).ToString(CultureInfo.InvariantCulture) + "%";
         static string N(double value, bool thousands = true) => Math.Round(value).ToString(thousands ? "#,0" : "0", CultureInfo.InvariantCulture);
     }
 }

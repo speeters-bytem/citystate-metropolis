@@ -52,9 +52,12 @@ namespace ClaudeBridge
             if (Census._ != null && Census._.sliderBudget_S != null) { low = Census._.sliderBudget_S.minValue; high = Census._.sliderBudget_S.maxValue; }
             float percent = (float?)command["percent"] ?? -1;
             if (!(percent >= low && percent <= high)) { error = "percent must be " + low + " to " + high + "."; return; }
-            data["was"] = (int)lot.data.budget;
+            byte was = lot.data.budget;
+            data["was"] = (int)was;
+            data["monthlyBefore"] = Math.Round(lot.data.GetServiceCost(lot.data.workers));
             lot.data.budget = (byte)Mathf.RoundToInt(percent);
             data["monthly"] = Math.Round(lot.data.GetServiceCost(lot.data.workers));
+            if ((bool?)command["quote"] ?? false) { lot.data.budget = was; data["quote"] = 0; }
         }
 
         static readonly string[] schoolModes = { "taxed", "exempt", "vouchers" };
