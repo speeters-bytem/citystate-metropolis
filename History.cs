@@ -20,13 +20,18 @@ namespace ClaudeBridge
 
         public static string FileName => path == null ? null : Path.GetFileName(path);
 
+        public static string CityFile(string kind, string cityName)
+        {
+            string name = new string((cityName ?? "").Where(char.IsLetterOrDigit).ToArray());
+            return kind + "-" + (name == "" ? "city" : name) + ".json";
+        }
+
         // An older save goes on from its own month. What the file has beyond that is kept in a copy
         public static void Load(string folder, string cityName, int month)
         {
             months.Clear();
             rows.Clear();
-            string name = new string((cityName ?? "").Where(char.IsLetterOrDigit).ToArray());
-            path = Path.Combine(folder, "history-" + (name == "" ? "city" : name) + ".json");
+            path = Path.Combine(folder, CityFile("history", cityName));
             if (!File.Exists(path)) return;
             JObject file = JObject.Parse(File.ReadAllText(path));
             string[] fields = file["fields"].ToObject<string[]>();
@@ -78,6 +83,21 @@ namespace ClaudeBridge
             for (int i = 0; i < months.Count; i++)
                 if (months[i] > months[months.Count - 1] - count && rows[i].TryGetValue(field, out double? value) && value != null) points.Add((months[i], value.Value));
             return points;
+        }
+
+        // The newest known value
+        public static double? Now(string field)
+        {
+            for (int i = rows.Count - 1; i >= 0; i--)
+                if (rows[i].TryGetValue(field, out double? value) && value != null) return value;
+            return null;
+        }
+
+        // All figures at the end of the month that is closest to this one, within a year after it
+        public static (int month, Dictionary<string, double?> row)? At(int month)
+        {
+            int i = months.FindIndex(one => one >= month);
+            return i < 0 || months[i] > month + 12 ? ((int, Dictionary<string, double?>)?)null : (months[i], rows[i]);
         }
 
         static Dictionary<string, double?> Figures(TipFacts facts)

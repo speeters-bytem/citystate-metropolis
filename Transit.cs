@@ -52,6 +52,7 @@ namespace ClaudeBridge
             data["roads"] = path.Select(node => node.x).Where((road, i) => i == 0 || road != path[i - 1].x).ToArray();
             data["price"] = Math.Round(cost, 2);
             if ((bool?)command["quote"] ?? false) return 0;
+            if (cost > ((double?)command["maxCost"] ?? double.MaxValue)) { error = "It costs " + Math.Round(cost) + ", more than maxCost."; return 0; }
             if (cost > balance && !mayBorrow) { error = "It costs " + Math.Round(cost) + " and the city has " + Math.Round(balance) + ". Set allowLoan to borrow the rest."; return 0; }
 
             int line = TrafficManager._.RecordNewPath(path);

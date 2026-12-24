@@ -43,7 +43,9 @@ In the game: Mods > Installed > Options.
 |---|---|---|
 | Accept commands | on | Off: the mod still exports the city, but leaves `commands.json` alone |
 | Guide: ask the AI for advice in the game | on | The window that opens with G. You can choose another key in the game under Settings > Input. See [guidance mode](../GUIDE.md) |
-| Charge the city budget | on | Off: roads, lots, bus lines and demolition are free. A lot must still be affordable when it is zoned, because the game charges it first and the mod then gives the money back |
+| Light mode: for an AI with a small allowance | off | The assistant gets a short summary with each question and answers from that alone. See [which AI can you use](AI-PLANS.md) |
+| Fair play: no tax trick, no job swaps, always pay | on | See [fair play](HOW-IT-WORKS.md#fair-play) |
+| Charge the city budget (always with fair play) | on | Off, with fair play off too: roads, lots, bus lines and demolition are free. A lot must still be affordable when it is zoned, because the game charges it first and the mod then gives the money back |
 | Pause when the money runs out | on | At the start of a month, pauses the game when the city loses money and the cash lasts less than three months. The reason is in `alarm` in `state.json`. It works even when "Accept commands" is off |
 | Warn before power, water or waste runs out | on | At the start of a month, shows a message when one of them is over its limit or soon will be. The warnings in the files stay |
 | Warn before a road jams | on | Shows a message when a road is jammed or close to it. The warnings in the files stay |
@@ -92,6 +94,8 @@ The exchange folder and the options are in `ModSettings\353d434897df4684885a6370
 | Residents and construction stand still while the days go on | The game window is minimized. Bring it back up; it does not have to be in front |
 | The guide window gets in the way of zooming, or its marks stay | The mod is version 0.17. Update it |
 | The guide window says "Is the AI running and listening?" | An assistant must be running `python guide.py wait`. See [guidance mode](../GUIDE.md) |
+| The talk keeps saying "Waiting for Claude to pick it up" | No assistant is listening. Start `python guide.py wait` |
+| "Fair play is on, and the game has no button for ..." | The command is refused on purpose. You can turn fair play off in the options |
 | `state.json` stays old on game version 2.0 | The mod is older than 0.15. Update it |
 | `flowMin` and `flowMean` are `null` | No traffic is running yet |
 | A traffic jam soon after loading a save | Update to version 0.13 and check that "Help prevent the jam after loading a city" is on. See [loading a city](#loading-a-city) |

@@ -152,6 +152,7 @@ Good to know:
 - **Use `quote` only for the commands that support it**, listed in [the rules for every command](docs/COMMANDS.md#rules-for-every-command). Other commands refuse it. A mod older than 0.19 ignores it there and does the work for real, so have the player update.
 - `send` waits until the game is done, and ends with exit code 1 when anything was refused. It does not print everything: the full answers are in `results.json`, in the folder that `path` shows.
 - Indexes of roads and lots change when something is built. Use positions, and read the files again after each batch.
+- **Fair play is on by default.** `swap_jobs` and `rethink_trips` are then refused. Only the player may turn it off, in the mod's options. `fairPlay` in `state.json` says whether it is on.
 - Build roads in one batch and zone along them in the next.
 - "Nothing was sent. No new homes now" comes from [the check before new homes](docs/CLIENT.md#the-check-before-new-homes). Solve the reasons it gives, or discuss them with the player. Do not work around it.
 - To widen a road, ask for a `quote` of `change_road` first. A wider road takes down the buildings that stand in the way.
@@ -183,7 +184,7 @@ Ask the player to save and close the game, then run `git pull`, set `$game` agai
 
 | Guide | Contents |
 |---|---|
-| [Guidance mode](GUIDE.md) | Advising while the player builds |
+| [Guidance mode](GUIDE.md) | Advising while the player builds, plans, and light mode |
 | [Setup](docs/SETUP.md) | Options, removing the mod, troubleshooting |
 | [Client](docs/CLIENT.md) | Every client command and the format of a plan |
 | [Commands](docs/COMMANDS.md) | Every command with an example |

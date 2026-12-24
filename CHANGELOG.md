@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.20 (2026-12-24)
+
+**Fair play, on by default**
+
+- The mod refuses what the game has no button for: `swap_jobs` and `rethink_trips`. It always charges for building.
+- The city gets the average tax rate of the month, also for changes with the game's own sliders. The game pays a whole month at the last rate, so a tax that was raised just before payday brought in a full month of it. The mod settles the difference on payday and says so. **A settlement has not been seen in the game yet.**
+- You can turn it off in the options. See [fair play](docs/HOW-IT-WORKS.md#fair-play).
+
+**Guide window: four tabs, Overview, Plans, Year and Ask Claude**
+
+- **Plans.** Say what you want, and the assistant gives two or three plans as cards, with the price, the monthly cost and an estimate of the traffic. "Show" draws a plan on the ground. Build it yourself, or press "Let Claude build it": permission for that one plan, for at most the price on the card. After 12 months the card compares the result with what was expected.
+- **City council.** A treasurer, a traffic engineer and a residents' advocate are for or against each plan, based on the figures.
+- **Designing in your own words.** "Make this street greener", or point at your plot and at an example. "Put it back" gives changed plots their old layout again, at the game's price.
+- **Year.** The figures that moved most in the last game year, the likely cause, and one goal. This needs no AI.
+- **For free AI chats.** "Copy for another AI" copies your question with a short summary of the city, and "Paste the answer" shows what came back and marks the places it names. Nothing in it is carried out. See [which AI can you use](docs/AI-PLANS.md).
+- **Light mode**, an option for an assistant with a small allowance: it answers from the short summary alone.
+- "Clear" empties the talk, the marks and the plans you did not choose.
+- The details for power, water and waste show only plants you can do something with, and what growing them costs.
+
+**What was tried in the game:** the mod loads, the four tabs open, the planner prices plans and refuses wrong steps, and the assistant answered a question from the Year tab.
+
+**Not tried in the game yet:** the plan cards on the screen, "Let Claude build it", changing a finished plot, "Put it back", and the result of a plan after 12 months.
+
+**Known problem:** when no assistant is listening, the talk only says "Waiting for Claude to pick it up". Check that `python guide.py wait` is running.
+
+**Files and scripts**
+
+- New files: `diary-<city>.json`, `choices-<city>.json` and `plan-figures.json`. `state.json` has `fairPlay` and `diary`. See [exported data](docs/DATA.md).
+- `add_road`, `add_bus_line` and `add_props` now support `maxCost`.
+- `guide.py` has `plans`, `along`, `copy`, `build` and `undo`.
+- The check before new homes asks for a traffic score of 75 instead of 90.
+
 ## 0.19 (2026-12-24)
 
 **Fixed: price requests that did the work for real**

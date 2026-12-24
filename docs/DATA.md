@@ -12,6 +12,9 @@
 | `results.json` | the mod | During and after each batch |
 | `traffic-<city>.json` | the mod | Each game month. See [traffic history](#traffic-history) |
 | `history-<city>.json` | the mod | Each game month. See [city history](#city-history) |
+| `diary-<city>.json` | the mod | Each game month. See [diary](#diary) |
+| `choices-<city>.json` | the mod | When the player chooses a plan or a goal. See [choices](#choices) |
+| `question.json`, `guide.json`, `plan-figures.json` | the mod and the client | For the guide window. See [how it works](HOW-IT-WORKS.md#the-guide-window) |
 
 Points are `[x, y, z]` in metres, where y is the height, unless this page says `[x, z]`.
 
@@ -27,7 +30,8 @@ Points are `[x, y, z]` in metres, where y is the height, unless this page says `
 | `exportedAtUtc` | Real time of the export |
 | `gameVersion` | Version of the game |
 | `month`, `day` | Game time: months since the start, and the day of the month |
-| `acceptsCommands`, `chargesBudget` | Two of the mod's options |
+| `acceptsCommands`, `chargesBudget` | Two of the mod's options. `chargesBudget` is always `true` with fair play |
+| `fairPlay` | `on`, `refuses` (the commands it refuses now), and `lastSettlement` with `settledMonth`: the last amount the city got or paid because a tax changed during a month. See [fair play](HOW-IT-WORKS.md#fair-play) |
 | `speed` | 0 when the game is paused, otherwise 1 to 3 |
 | `alarm` | Why the mod paused the game, or `null`. It stays until `set_speed` starts the game again |
 | `lastSave` | The last save made with `save_city` since the city was loaded: `name`, `month` and `day`. `null` when there is none |
@@ -35,6 +39,7 @@ Points are `[x, y, z]` in metres, where y is the height, unless this page says `
 | `trafficTick` | The moment of the last count of the cars. 60 ticks are one second of driving |
 | `trafficHistory` | Name of the [traffic history](#traffic-history) file |
 | `history` | Name of the [city history](#city-history) file |
+| `diary` | Name of the [diary](#diary) file |
 | `tips` | The tips of the guide window. See [tips](#tips) |
 | `cursor` | The point on the ground under the mouse |
 | `terrains` | The map tiles, each with `min` (corner) and `size` |
@@ -309,6 +314,22 @@ When you load an older save, the file goes on from that month. What came later s
 | `fullestService` | How full the fullest school, hospital or police station is: 1 is full |
 | `stars` | Stars earned |
 | `people...`, `tax...` | People and tax rate per [building type](#building-types), such as `peopleLC` and `taxLC` |
+
+## Diary
+
+`diary-<city>.json` keeps what happened in the city, for up to 240 months. `entries` has one row per kind of event and month:
+
+| Field | Meaning |
+|---|---|
+| `month` | The game month |
+| `what` | What happened, such as `roads built` or `tax on basic shops` |
+| `count` | How many times in that month |
+| `from`, `to` | The old and new value of a tax or funding, or `null` |
+| `ai` | `true` when it went through the bridge |
+
+## Choices
+
+`choices-<city>.json` keeps the last 40 plans that the player chose in the guide window, under `choices`: what was expected, and `result` after 12 months. `undo` holds the old layout of plots that the plan changed. `goal` is the goal of the year and `goalResult` how it ended.
 
 ## lots.json
 

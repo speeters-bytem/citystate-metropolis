@@ -19,6 +19,7 @@ namespace ClaudeBridge
             string name = (string)command["prop"];
             int type = int.TryParse(name, out int number) ? number : types.FindIndex(candidate => candidate.prefab != null && candidate.prefab.name == name);
             if (type < 0 || type >= types.Count || types[type].prefab == null) { error = "No prop '" + name + "'. See propTypes in state.json."; return 0; }
+            if (Price * points.Count > ((double?)command["maxCost"] ?? double.MaxValue)) { error = "It costs " + Price * points.Count + ", more than maxCost."; return 0; }
             if (Price * points.Count > balance && !mayBorrow) { error = "It costs " + Price * points.Count + " and the city has " + Math.Round(balance) + "."; return 0; }
 
             int placed = 0;

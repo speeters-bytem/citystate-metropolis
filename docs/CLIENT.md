@@ -65,7 +65,7 @@ Without `stopOnError`, a refused command is reported and the next one still runs
 
 Before `send` sends a plan that zones homes, it runs `homes_guard.py`. In a city of 5,000 residents or more it sends **nothing** from that plan when one of these is not met:
 
-- The traffic score is at least 90.
+- The traffic score is at least 75. Before version 0.20 this was 90.
 - There are at least 40 jobs per 100 residents within 1,200 m, counting the new homes.
 - At least two separate ways lead from the street to the jobs, over roads that exist already.
 - The plan holds at most 1,700 new people, about ten lots of six floors.
@@ -85,19 +85,27 @@ The exit code is 0 when every command was done. It is 1 when something was refus
 
 ## Guidance mode with guide.py
 
-`guide.py` is for an assistant that advises while the player builds. [GUIDE.md](../GUIDE.md) has the way of working. Only `show` sends a command to the game, and that one only moves the camera.
+`guide.py` is for an assistant that advises while the player builds. [GUIDE.md](../GUIDE.md) has the way of working. `build` and `undo` change the city, and only after the player pressed the button for it in the game. `show` moves the camera, and `copy` and `undo` look at plots with `inspect_lot`. The other commands send nothing to build.
 
 | Command | What it does |
 |---|---|
 | `python guide.py wait` | Waits until the player asks something in the game, then prints the question and the state of the city |
 | `python guide.py answer "text"` | Answers in the game. Add `--at X Z "label"` to mark a spot, up to 8 times, and `--step "the advice in one line"` to remember the city for a later check |
 | `python guide.py progress "text"` | Shows in the game what you are doing, while the player waits. `wait` sends the first line itself |
+| `python guide.py plans FILE --try` | Lets the mod work out the plans in `FILE`: price, traffic, and what the council says. The player sees nothing |
+| `python guide.py plans FILE "text"` | Shows those plans to the player as cards |
+| `python guide.py along X Z` | What stands along that street, and free places for trees |
+| `python guide.py copy X Z` | Prints an `edit_lot` step that gives the plot there the layout of the player's example |
+| `python guide.py build` | Builds the plan the player just gave permission for, up to its price. It stops at the first refusal |
+| `python guide.py undo` | Gives changed plots their old layout again, after the player pressed "Put it back" |
 | `python guide.py look` | How the city is doing, what is weak, and what is near the mouse |
 | `python guide.py start "the advice"` | Remembers the city as it is now |
 | `python guide.py check` | What changed since then |
 | `python guide.py show X Z "text"` | Moves the camera there with a caption. Needs "Accept commands" |
 
-It keeps `guide-step.json` and `guide-asked.json` next to the script.
+`build` and `undo` skip [the check before new homes](#the-check-before-new-homes), because the player has seen and chosen that plan.
+
+It keeps `guide-step.json`, `guide-asked.json` and `guide-built.json` next to the script.
 
 ## Finding problems with check.py
 

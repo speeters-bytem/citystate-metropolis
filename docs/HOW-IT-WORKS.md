@@ -34,7 +34,18 @@ Any language that can read and write JSON files will do. `send` in [bridge.py](.
 
 ## The guide window
 
-When the player asks something, the mod exports the city and writes `question.json` in the exchange folder: `id`, `city`, `kind` (`next`, `here`, `done`, `question`, or `tip` for a tip from the overview), `text`, `at` (the point under the mouse, the place of the tip, or `null`), `month`, `day` and `askedAtUtc`.
+When the player asks something, the mod exports the city and writes `question.json` in the exchange folder: `id`, `city`, `kind` (see below), `text`, `at` (the point under the mouse, the place of the tip, or `null`), `month`, `day` and `askedAtUtc`.
+
+| `kind` | The player |
+|---|---|
+| `next`, `here`, `done`, `question` | Asks what to do next, what to do here, to check a step, or something of their own |
+| `tip`, `year` | Asks about a tip on the overview, or about the yearly report |
+| `plan` | Wants plans for a wish |
+| `chosen` | Builds a plan themselves |
+| `build` | Gave permission to build the plan in `plan`: its `commands` and highest `price` |
+| `undo` | Wants the plots in `plan` to get their old layout again |
+
+`plots` has the layout of the plots the player pointed at. `summary` is the city in under 4,000 characters, and `light` says whether light mode is on.
 
 The answer goes in `guide.json`, written to a temporary file first and then renamed:
 
@@ -50,7 +61,19 @@ The answer goes in `guide.json`, written to a temporary file first and then rena
 
 With `progressFor` instead of `replyTo`, the text is shown as what the assistant is doing now, and the question stays open.
 
+`plans` holds up to 4 plans for the Plans tab, each with `id`, `name`, `summary`, `commands` and optionally `council`. The mod answers in `plan-figures.json`: the price, the monthly cost, the traffic, the council and the steps the game refuses. With `"draft": true` the player sees nothing.
+
 `id` must be new for every answer. The mod shows at most 2,000 characters and 8 marks. `guide.py answer` does all this for you.
+
+## Fair play
+
+On by default since version 0.20. The option "Fair play" turns it off.
+
+- `swap_jobs` and `rethink_trips` are refused, because the game has no button for them.
+- Building is always charged, also with "Charge the city budget" off.
+- The city gets the average tax rate of the month. The game pays a whole month at the rate of its last count, so a tax that is raised just before payday brings in a full month of high tax. On payday the mod works out the difference, adds or takes it, and shows a message. This holds for the game's own sliders too. A lasting change only differs in its first month. After loading a city, the average covers the days since then.
+
+It does not cover the funding of services, which the game also counts at one moment.
 
 ## Source files
 
@@ -67,7 +90,12 @@ With `progressFor` instead of `replyTo`, the text is shown as what the assistant
 | `EditLot.cs` | `edit_lot` and `inspect_lot` |
 | `Greenery.cs` | Plazas, ponds, trees, and removing parks |
 | `Swap.cs` | `swap_jobs` |
-| `Guide.cs` | The guide window |
+| `Guide.cs`, `GuidePlans.cs`, `GuideYear.cs` | The guide window, with its Plans and Year tabs |
+| `Plans.cs`, `PlanFacts.cs` | The figures of a plan, the traffic estimate and the council |
+| `Choices.cs` | The plans and the goal the player chose, and what came of them |
+| `Year.cs`, `Diary.cs` | The yearly report, and what happened in the city month by month |
+| `Summary.cs` | The short summary for other AI chats and light mode |
+| `FairPlay.cs` | Fair play |
 | `Tips.cs`, `Details.cs`, `TipFacts.cs` | The tips on the overview, their details, and the numbers behind them |
 | `Chart.cs` | The small charts beside the tips |
 | `Standstill.cs` | The warning when the city stands still |

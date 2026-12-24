@@ -20,7 +20,7 @@ The coordinates in the examples come from one city. Use your own.
 |---|---|---|
 | `allowLoan` | `add_road`, `change_road`, `remove_road`, `set_roundabout`, `remove_lot`, `edit_lot`, `zone`, `zone_row`, `add_park`, `add_plaza`, `add_pond`, `add_trees`, `add_bus_line`, `add_props`, `expand_service` | `true` allows a price above the balance; the game then borrows. Without it the command is refused |
 | `quote` | `add_road`, `change_road`, `remove_road`, `set_roundabout`, `remove_lot`, `edit_lot`, `zone`, `zone_row`, `add_park`, `remove_park`, `add_plaza`, `remove_plaza`, `add_pond`, `add_trees`, `remove_trees`, `add_bus_line`, `expand_service`, `set_funding` | `true` reports the price and changes nothing. **Before version 0.11 the mod ignores this for `remove_road` and `remove_lot`, and demolishes**; `bridge.py` checks the version for you. For `set_tax`, `set_land_tax`, `set_tickets` and `set_school` it reports the effect and changes nothing |
-| `maxCost` | `change_road`, `remove_road`, `set_roundabout`, `remove_lot`, `edit_lot`, `zone`, `zone_row`, `add_park`, `add_plaza`, `add_pond`, `add_trees`, `expand_service` | Refuses a higher price |
+| `maxCost` | `add_road`, `add_bus_line` and `add_props` (these three since version 0.20), `change_road`, `remove_road`, `set_roundabout`, `remove_lot`, `edit_lot`, `zone`, `zone_row`, `add_park`, `add_plaza`, `add_pond`, `add_trees`, `expand_service` | Refuses a higher price |
 
 The price of a road is estimated from its length for the loan check, and charged exactly after it is built.
 
@@ -489,6 +489,8 @@ Returns `line` (its number), `price`, `length`, `stops` and `roads`. A quote ret
 
 ### rethink_trips
 
+**Refused while [fair play](HOW-IT-WORKS.md#fair-play) is on**, which is the default since version 0.20.
+
 People choose between car and bus when they start a job, and then rarely think about it again. This command asks people who are at home now to choose again, using the game's own method. Use it after adding a bus line. Everyone keeps the moment they leave.
 
 **Before version 0.14**, the people asked waited another 6 to 12 months at home, and then left in a wave. In 0.14 only `all` prevented that.
@@ -518,6 +520,8 @@ People choose between car and bus when they start a job, and then rarely think a
 The counts cover the part of the list this command went through. `send` does not print them; read `results.json`.
 
 ### swap_jobs
+
+**Refused while [fair play](HOW-IT-WORKS.md#fair-play) is on**, which is the default since version 0.20.
 
 Lets two drivers swap jobs when that brings them closer to work together. The game does not do this by itself. Only people who are at home now, with the same income group, as many workers, and workplaces of the same productivity level, so no workplace loses workers. They keep the moment they leave.
 

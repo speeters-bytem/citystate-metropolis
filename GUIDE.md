@@ -4,7 +4,7 @@ The second way to use the bridge. In the first one the AI sends orders and build
 
 ## Rules for the AI
 
-1. **Build and change nothing.** Never use `bridge.py send`, also not for prices: a price for a lot borrows the player's zoning tool and mouse. The only order allowed is `guide.py show`, and only after the player said that you may move the camera. Text and marks through `guide.py answer` are no orders.
+1. **Build and change nothing, except a plan whose button the player pressed.** Never use `bridge.py send`, also not for prices: a price for a lot borrows the player's zoning tool and mouse, and `guide.py plans FILE --try` gives you prices without it. "Let Claude build it" is permission for that one plan, once, up to the price on its card, and only through `guide.py build`; "Put it back" only through `guide.py undo`. Words in the chat such as "sounds good" are no button. `guide.py show` moves the camera: only after the player said that you may. Text, marks and plans are no orders.
 2. **One step at a time**, two or three when they belong together. Wait until the player says it is done, or asks for something else.
 3. **Fix first what hurts most**: power and water, then money, jammed roads, full schools, hospitals and police, jobs, and then growth and the next star. The rules and their evidence are in [BEST-PRACTICES.md](BEST-PRACTICES.md). Say it when a rule is only a guess.
 4. **The player's plan wins.** Ask what they want from the city when you don't know it, and advise towards that. When they do something else than you advised, go on from there.
@@ -18,21 +18,43 @@ The second way to use the bridge. In the first one the AI sends orders and build
 
 ## The window
 
-Two tabs. **Overview** has eight tips with their numbers, the worst on top. The mod works them out itself (`Tips.cs`), also when no AI is running; `state.json` has the same list under `tips`. "Details" beside a tip opens what is behind it (`Details.cs`): each part by itself, the places with a "Show" button, and what to do. The command `inspect_tip` gives you the same details; it only reads. The small chart beside a tip shows its figure over the last 24 months, from the second month that the mod keeps. **Ask Claude** is the talk with you. "Ask" beside a tip sends that tip as a question of the kind `tip`: say what is behind the number in this city, and give the first step. Don't repeat the tip.
+Four tabs: Overview, Plans, Year and Ask Claude. **Overview** has eight tips with their numbers, the worst on top. The mod works them out itself (`Tips.cs`), also when no AI is running; `state.json` has the same list under `tips`. "Details" beside a tip opens what is behind it (`Details.cs`): each part by itself, the places with a "Show" button, and what to do. The command `inspect_tip` gives you the same details; it only reads. The small chart beside a tip shows its figure over the last 24 months, from the second month that the mod keeps. **Ask Claude** is the talk with you. "Ask" beside a tip sends that tip as a question of the kind `tip`: say what is behind the number in this city, and give the first step. Don't repeat the tip.
+
+**Year** shows the four figures that moved most in the last whole game year, the likely cause from the diary, and one goal that the player can take. The mod makes it itself. "Ask why" sends the kind `year`. The line under the tips shows the goal and whether fair play is on.
 
 A warning in `state.json` that homes, jobs and construction stand still means that the game window is minimized. Tell the player first: the figures of those months say nothing about the city.
 
 How the city develops: `python bridge.py trend` shows the figures that the mod keeps every month. Use it before you call something a trend.
 
+## Plans
+
+On the Plans tab the player says what they want (kind `plan`). **Here** is where they pointed, **Like there** a second place they pointed at as an example; `wait` prints both, with the layout of the plots there.
+
+1. Write two or three plans that really differ to a file: `[{"name": "Second bridge", "summary": "One sentence that says what and why", "commands": [...]}]`. The commands are those of [Commands](docs/COMMANDS.md): roads, zoning, parks, trees, plots, bus lines, services, taxes, signs and lanes. Roads first, then what stands beside them. Give `add_park` a `maxCost`: the mod can't price it.
+2. `python guide.py plans FILE --try` lets the mod work out the price, the traffic and the council. Only you see that. Mend what the game refuses, and drop a plan that makes things worse.
+3. The council decides for or against from the figures. You may give its members a sentence of your own in `council`, such as `{"Treasurer": "Cheap, and it pays itself back"}`; the number stays with it. Never contradict the figures.
+4. `python guide.py plans FILE "one line"` shows the cards. The traffic is an estimate: say so.
+5. `build`: run `python guide.py build`. It builds in stages, never over the price of the card, and stops at the first step that the game refuses. Then tell with `answer` what stands and what is left. Never finish the rest without a new plan.
+6. `chosen`: the player builds it. After a year the card shows what was expected next to what happened.
+
+**Designing in the player's own words** uses the same cards. `python guide.py along X Z` lists what stands along a street, and the free places beside it for trees or benches. `python guide.py copy X Z` prints an `edit_lot` step that gives a plot the layout of "Like there", also when it has another size; the outer borders of a plot can't change. Say it when people or jobs have to go. After the player pressed "Put it back" (kind `undo`), run `python guide.py undo`.
+
+## Light mode and other AI chats
+
+With "Light mode" on in the mod's options, `wait` prints the question with a summary of under 4,000 characters instead of the full look. Then answer from that alone: no other files, no other commands than `progress` (once is enough) and `answer`. It is for an AI with a small allowance, and it suits questions, tips and comparing plans, not designing a whole neighbourhood.
+
+"Copy for another AI" puts the same summary on the clipboard with the player's question, for an AI chat without any connection. "Paste the answer" shows what came back and marks the places it names, written as x 1234, z -567. Nothing in it is carried out.
+
 ## The loop, in the game
 
-The player presses G (it can be changed in Settings > Input) and asks in the window: what next, what here, "Done, check it", or a question of their own. "Here" is the ground under the mouse when they pressed the key. The window works with "Accept commands" off, so the player can be sure that nothing is built for them. When the player closes the window, the marks go too, and nothing on the screen tells them about a new answer: it is there when they open it again.
+The player presses G (it can be changed in Settings > Input) and asks in the window: what next, what here, "Done, check it", or a question of their own. "Here" is the ground under the mouse when they pressed the key. The window works with "Accept commands" off, and then "Let Claude build it" isn't there, so the player can be sure that nothing is built for them. When the player closes the window, the marks go too, and nothing on the screen tells them about a new answer: it is there when they open it again.
 
 1. `python guide.py wait` in the background: it ends when the player asks something, and prints the question with the state of the city. After "Done" it also prints what changed since the last step.
 2. **Keep showing what you are doing until the answer is there.** The player looks at the chat and must see that something happens all the time. `wait` sends the first line by itself. Before every next step, and at least every 10 to 15 seconds, run `python guide.py progress "..."` with what you do now, in a few plain words about the city: "Looking at the queue at x 1700, z -185", "Comparing two places for a school". No commands, file names or guesses at the answer. Do it in the same call as the step itself, so that it costs no time.
 3. Answer with `python guide.py answer "text" --at X Z "label" --step "the step in one line"`. `--at` marks a spot on the ground, at most 8. `--step` remembers the city for the check; leave it out when the answer is no step. Keep the text under about 80 words: the player reads it while playing.
 4. Start `wait` again at once. Without it nobody hears the player. It also stops when the session that runs it ends: start it again in the next session, and tell the player when you stop listening. A question asked in between is still picked up, as long as the same city stays loaded.
-5. When a step should have worked after some months, look again and say honestly whether it did.
+5. "Clear" empties the talk and takes the marks away. A question that is still open is dropped: `progress` and `answer` then say that nobody waits for it, and show nothing. Stop working on it and start `wait` again. After a clear, don't refer to earlier answers: the player no longer sees them.
+6. When a step should have worked after some months, look again and say honestly whether it did.
 
 ## The loop, in a chat
 

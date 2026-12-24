@@ -16,14 +16,14 @@ namespace ClaudeBridge
     // Only read for the details, for one tip at a time
     public class DetailFacts
     {
-        public class Place { public string kind, why; public float load, used, capacity, amount, context, more; public double price; public int workers, jobs, cost, funding, level; public float[] at; }
+        public class Place { public string kind, why; public float load, used, capacity, amount, context, more; public double price, monthly; public int workers, jobs, cost, funding, level; public float[] at; }
         public class Utility { public string name, warning; public float used, capacity, load; public float? monthsLeft; public int level; public List<Place> plants = new List<Place>(); }
         public class Wanted { public string kind; public float demand, tax; }
         public class Goal { public string text, now, advice; public bool met, schools; public float target; }
 
         public TipFacts tip;
         public double taxes, landTax, expenses, roads, parks;
-        public List<Place> services = new List<Place>();    // Schools, hospitals and police, also those without staff. more: the places its Expand button adds for the price, 0 at its largest
+        public List<Place> services = new List<Place>();    // Schools, hospitals and police, also those without staff. more: what its Expand button adds, for the price and so much more a month; 0 at its largest
         public List<Utility> utilities = new List<Utility>();
         public List<Place> roadsToLookAt = new List<Place>(); // The worst first
         public List<Place> businesses = new List<Place>();  // Those with jobs to fill
@@ -83,23 +83,28 @@ namespace ClaudeBridge
             Places(rows, "quiet", quiet, MostPlaces, one => Tips.Neutral, one => Capital(one.kind) + At(one), one => P(one.load) + " full, costs " + N(one.cost) + " a month, funding " + one.funding + "%");
         }
 
+        // Only the plants the player can do something with: those that don't work, and, when more is needed, those that can still grow
         static void Utilities(DetailFacts facts, List<Detail> rows)
         {
             foreach (DetailFacts.Utility one in facts.utilities.OrderByDescending(one => one.level).ThenByDescending(one => one.load))
             {
                 List<DetailFacts.Place> working = one.plants.Where(plant => plant.capacity > 0).ToList(), idle = one.plants.Where(plant => plant.capacity <= 0).ToList();
-                string kind = one.name.ToLowerInvariant(), text = one.warning == null ? "Good: " + N(one.capacity - one.used) + " to spare" : one.warning.TrimEnd('.');
-                if (one.warning == null && one.monthsLeft != null) text += ", enough for " + N(one.monthsLeft.Value) + " months at the current growth";
-                if (one.level > 0 && idle.Count > 0) text += ". First get the plants below to work";
-                else if (one.level > 0 && working.Count > 0)
+                // The least money for what it adds first
+                List<DetailFacts.Place> grow = working.Where(plant => plant.more > 0).OrderBy(plant => plant.price / plant.more).ToList();
+                string kind = one.name.ToLowerInvariant(), text = N(one.used) + " of " + N(one.capacity) + (one.used > one.capacity ? ", " + N(one.used - one.capacity) + " short" : ", " + N(one.capacity - one.used) + " left");
+                if (one.monthsLeft != null && one.used <= one.capacity) text += ", enough for " + N(one.monthsLeft.Value) + " months at the current growth";
+                if (one.level == 0) text += ". Nothing to do" + (grow.Count == 0 ? "" : grow.Count == 1 ? ". Later, one plant can still grow" : ". Later, " + grow.Count + " plants can still grow");
+                else if (idle.Count > 0) text += ". First get the plants below to work";
+                else if (grow.Count > 0) text += ". Use the Expand button of a plant below: the first one brings it to " + P(one.used / (one.capacity + grow[0].more));
+                else if (working.Count > 0)
                 {
                     float more = working.Max(plant => plant.capacity);
-                    text += ". Build one more like your largest (" + N(more) + "): then it is at " + P(one.used / (one.capacity + more));
+                    text += ". All plants are at their largest: build a new one. One like your largest (" + N(more) + ") brings it to " + P(one.used / (one.capacity + more));
                 }
-                else if (one.level > 0) text += ". You have no working plant: build one";
+                else text += ". You have no working plant: build one";
                 Head(rows, kind, one.level == 0 ? Tips.Good : one.level == 1 ? Tips.Look : Tips.Act, one.name + ": " + P(one.load) + " used", text);
                 Places(rows, kind + " idle", idle, MostPlaces, plant => Tips.Act, plant => Capital(plant.kind) + At(plant), plant => "Doesn't work: " + plant.workers + " of " + plant.jobs + " jobs filled. Look at its staff and its road");
-                Places(rows, kind, working.OrderByDescending(plant => plant.capacity), one.level > 0 ? MostPlaces : 1, plant => Tips.Neutral, plant => Capital(plant.kind) + At(plant), plant => "Handles " + N(plant.capacity) + " of the " + N(one.capacity));
+                if (one.level > 0) Places(rows, kind, grow, MostPlaces, plant => Tips.Neutral, plant => Capital(plant.kind) + At(plant), plant => "Can grow from " + N(plant.capacity) + " to " + N(plant.capacity + plant.more) + " for " + N(plant.price) + " and " + N(plant.monthly) + " a month more");
             }
         }
 
@@ -136,7 +141,7 @@ namespace ClaudeBridge
                 List<DetailFacts.Place> grow = kind.Where(one => one.more > 0 && one.capacity > 0).OrderBy(one => Apart(one, worst)).ToList();
                 Head(rows, kind.Key, Level(fullest), Capital(kind.Key) + ": " + kind.Count() + " in the city, " + (capacity > 0 ? P(kind.Sum(one => one.used) / capacity) + " full together" : "none of them works"),
                     full > 0 ? grow.Count == 0 ? "Add places now: build a new one near the fullest. Those you have are at their largest"
-                    : "Add places now with the Expand button of the one" + At(grow[0]) + ": " + N(grow[0].more) + " places for " + N(grow[0].price) + (grow[0] == worst ? "" : ". It also helps the fullest, because people go to one with room")
+                    : "Add places now with the Expand button of the one" + At(grow[0]) + ": " + N(grow[0].more) + " places for " + N(grow[0].price) + " and " + N(grow[0].monthly) + " a month more" + (grow[0] == worst ? "" : ". It also helps the fullest, because people go to one with room")
                     : look.Count > 0 ? "Nothing to do yet. Add places when one of these reaches 90%" : "Good: all below " + P(CloseToFull) + ". This is the fullest");
                 Places(rows, kind.Key, look.Count > 0 ? look : kind.OrderByDescending(Full).Take(1).ToList(), MostServices, one => Level(Full(one)), one => Capital(one.kind) + At(one) + (one.capacity > 0 ? ": " + P(one.load) + " full" : ": closed"),
                     one => one.capacity <= 0 ? "Doesn't work: " + one.workers + " of " + one.jobs + " jobs filled"
@@ -150,7 +155,7 @@ namespace ClaudeBridge
             }
         }
 
-        static string Growth(DetailFacts.Place one) => one.more > 0 ? ". Can grow by " + N(one.more) + " places for " + N(one.price) : ". At its largest";
+        static string Growth(DetailFacts.Place one) => one.more > 0 ? ". Can grow by " + N(one.more) + " places for " + N(one.price) + " and " + N(one.monthly) + " a month more" : ". At its largest";
         static double Apart(DetailFacts.Place a, DetailFacts.Place b) => (a.at[0] - b.at[0]) * (double)(a.at[0] - b.at[0]) + (a.at[1] - b.at[1]) * (double)(a.at[1] - b.at[1]);
         static double Full(DetailFacts.Place one) => one.capacity > 0 ? Math.Round(one.load, 2) : 1; // Judged as it is shown
         static int Level(double load) => load >= 1 ? Tips.Act : load >= 0.9 ? Tips.Look : load >= CloseToFull ? Tips.Neutral : Tips.Good;

@@ -19,12 +19,13 @@ namespace ClaudeBridge
 {
     public class BridgeMod : SGCodeMod
     {
-        public const string Version = "0.19"; // As in mod.json. Scripts ask for it before they use what an older mod would misread
+        public const string Version = "0.20"; // As in mod.json. Scripts ask for it before they use what an older mod would misread
 
         [Serializable]
-        public class Settings { public bool acceptCommands = true; public bool chargeBudget = true; public bool pauseWhenBroke = true; public bool showPosition = true; public bool showDate = true; public bool followWork = true; public bool showCaptions = true; public bool warnUtilities = true; public bool warnTraffic = true; public bool calmLoad = true; public bool guide = true; }
+        public class Settings { public bool acceptCommands = true; public bool fairPlay = true; public bool lightMode = false; public bool chargeBudget = true; public bool pauseWhenBroke = true; public bool showPosition = true; public bool showDate = true; public bool followWork = true; public bool showCaptions = true; public bool warnUtilities = true; public bool warnTraffic = true; public bool calmLoad = true; public bool guide = true; }
 
         public Settings settings;
+        public bool Charges => settings.chargeBudget || settings.fairPlay;
         BridgeRunner runner;
         SGModKey guideKey;
 
@@ -38,17 +39,24 @@ namespace ClaudeBridge
             try { Harmony.PatchAll(typeof(BridgeMod).Assembly); ZoningJob.patched = true; }
             catch (Exception exception) { LogError("Zoning is off, the rest works: " + exception); }
             SGModAPI.DayPassed += () => { if (runner != null) runner.RequestExport(false); };
+            SGModAPI.DayPassed += () => { if (runner != null) City.Try("fair play", () => { FairPlay.Day(); return true; }); };
+            SGModAPI.LotBuilt += lot => { if (runner != null && runner.city != null) City.Try("diary", () => { Diary.Built(lot); return true; }); };
+            SGModAPI.LotRemoved += lot => { if (runner != null && runner.city != null) City.Try("diary", () => { Diary.Removed(lot); return true; }); };
             SGModAPI.MonthStarted += () =>
             {
                 if (runner == null) return;
+                City.Try("fair play", () => { FairPlay.Settle(settings.fairPlay, World._.totalMonths - 1); return true; }); // First: the rest looks at the money
+                City.Try("diary", () => { Diary.MonthStarted(World._.totalMonths, this); return true; });
                 if (settings.pauseWhenBroke) Money.Guard(World._.totalMonths, 3);
                 City.Try("utility warning", () => { Utilities.MonthStarted(World._.totalMonths); if (settings.warnUtilities) Utilities.Announce(); return true; });
                 City.Try("traffic history", () => { Traffic.History.Record(World._.totalMonths - 1, this); return true; });
                 City.Try("city history", () => { CityHistory.Record(World._.totalMonths - 1, this); return true; });
+                City.Try("choices", () => { Choices.MonthStarted(World._.totalMonths, this); return true; });
                 City.Try("traffic warning", () => { Traffic.Announce(settings.warnTraffic); return true; });
                 runner.RequestExport(true);
             };
             SGModAPI.PassCompleted += Standstill.Passed;
+            SGModAPI.PassCompleted += () => { if (runner != null) City.Try("fair play", () => { FairPlay.Counted(); return true; }); };
             SGModAPI.TrafficUpdated += () => { if (runner == null) return; runner.SampleFlow(); City.Try("traffic figures", () => { Traffic.Sample(); return true; }); };
         }
 
@@ -82,7 +90,9 @@ namespace ClaudeBridge
             ui.AddHeader("Claude Bridge");
             ui.AddToggle("Accept commands", settings.acceptCommands, on => { settings.acceptCommands = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Guide: ask the AI for advice in the game", settings.guide, on => { settings.guide = on; SGModSettings.Save(this, settings); });
-            ui.AddToggle("Charge the city budget", settings.chargeBudget, on => { settings.chargeBudget = on; SGModSettings.Save(this, settings); });
+            ui.AddToggle("Light mode: for an AI with a small allowance", settings.lightMode, on => { settings.lightMode = on; SGModSettings.Save(this, settings); });
+            ui.AddToggle("Fair play: no tax trick, no job swaps, always pay", settings.fairPlay, on => { settings.fairPlay = on; SGModSettings.Save(this, settings); });
+            ui.AddToggle("Charge the city budget (always with fair play)", settings.chargeBudget, on => { settings.chargeBudget = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Pause when the money runs out", settings.pauseWhenBroke, on => { settings.pauseWhenBroke = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Warn before power, water or waste runs out", settings.warnUtilities, on => { settings.warnUtilities = on; SGModSettings.Save(this, settings); });
             ui.AddToggle("Warn before a road jams", settings.warnTraffic, on => { settings.warnTraffic = on; SGModSettings.Save(this, settings); });
@@ -143,11 +153,15 @@ namespace ClaudeBridge
             Transit.Forget(); SaveJob.last = null;
             City.Try("traffic history", () => { Traffic.History.Load(folder, DataUI._.CityName(), World._.totalMonths); return true; });
             City.Try("city history", () => { CityHistory.Load(folder, DataUI._.CityName(), World._.totalMonths); return true; });
+            City.Try("fair play", () => { FairPlay.Reset(); return true; });
+            City.Try("diary", () => { Diary.Load(folder, DataUI._.CityName(), World._.totalMonths); return true; });
+            City.Try("choices", () => { Choices.Load(folder, DataUI._.CityName(), World._.totalMonths); return true; });
             RequestExport(true);
         }
 
         public void CityGone()
         {
+            City.Try("diary", () => { Diary.Save(mod); return true; });
             EndJob();
             if (batchId != null) FinishBatch("aborted", "The city was closed.");
             ready = false;
@@ -252,12 +266,36 @@ namespace ClaudeBridge
             if (command != null && command["id"] != null) data["id"] = (string)command["id"];
             data["ok"] = error == null;
             if (error != null) { data["error"] = error; failed++; }
+            else if (command != null) City.Try("diary", () => { Diary.Did(command, data); return true; });
             results.Add(data);
             next++;
             wait = FramesBetweenEdits;
 
             if (error != null && stopOnError) FinishBatch("stopped", "Stopped at the first refused command.");
             else if (next % ProgressEvery == 0 && next < commands.Count) WriteResults("running", null);
+        }
+
+        // What a step of a plan would cost, for the planner in the guide window. Nothing is built, also with "Accept commands" off
+        public bool Idle => ready && batchId == null && job == null && !DataManager.isSaving;
+
+        public Dictionary<string, object> Price(JObject command, out string error)
+        {
+            Dictionary<string, object> data = new Dictionary<string, object>();
+            JObject asked = (JObject)command.DeepClone();
+            asked["quote"] = true;
+            asked["allowLoan"] = true;          // The price, also of what the city can't pay now
+            asked.Remove("maxCost");
+            error = null;
+            if (!quotable.Contains((string)asked["type"])) { error = "This step has no price"; return data; }
+            try
+            {
+                Execute(asked, data, out error);
+                for (int steps = 0; error == null && job != null && steps < 100 && jobSteps.MoveNext();) steps++;
+                if (error == null && job != null) error = job.error;
+            }
+            catch (Exception exception) { error = (exception.InnerException ?? exception).Message; }
+            finally { EndJob(); }
+            return data;
         }
 
         void FinishBatch(string status, string message)
@@ -308,6 +346,7 @@ namespace ClaudeBridge
         void Execute(JObject command, Dictionary<string, object> data, out string error)
         {
             if (((bool?)command["quote"] ?? false) && !quotable.Contains((string)command["type"])) { error = (string)command["type"] + " can't be quoted. Nothing was done."; return; }
+            if (mod.settings.fairPlay && FairPlay.refused.Contains((string)command["type"])) { error = "Fair play is on, and the game has no button for " + (string)command["type"] + ". Nothing was done. The player can turn it off in the mod's options."; return; }
             switch ((string)command["type"])
             {
                 case "add_road": AddRoad(command, data, out error); break;
@@ -333,11 +372,11 @@ namespace ClaudeBridge
                 case "set_land_tax": SetLandTax(command, data, out error); break;
                 case "set_tickets": Transit.SetTickets(command, data, out error); break;
                 case "set_school": Services.SetSchool(LotAt(command), command, data, out error); break;
-                case "set_roundabout": error = null; Begin(new RoundaboutJob(command, data, Anchor(command["at"], "at"), !mod.settings.chargeBudget || ((bool?)command["allowLoan"] ?? false))); break;
+                case "set_roundabout": error = null; Begin(new RoundaboutJob(command, data, Anchor(command["at"], "at"), !mod.Charges || ((bool?)command["allowLoan"] ?? false))); break;
                 case "set_speed": Money.SetSpeed(command, data, out error); break;
                 case "move_fund": Money.MoveFund(command, data, out error); break;
                 case "repay_loan": Money.Repay(command, data, out error); break;
-                case "expand_service": Services.Expand(LotAt(command), command, Budget._.balance, !mod.settings.chargeBudget || ((bool?)command["allowLoan"] ?? false), data, out error); if (error == null && data.ContainsKey("built")) { spent += (double)data["price"]; data["cost"] = data["price"]; } break;
+                case "expand_service": Services.Expand(LotAt(command), command, Budget._.balance, !mod.Charges || ((bool?)command["allowLoan"] ?? false), data, out error); if (error == null && data.ContainsKey("built")) { spent += (double)data["price"]; data["cost"] = data["price"]; } break;
                 case "set_funding": Services.SetFunding(LotAt(command), command, data, out error); break;
                 case "add_bus_line": AddBusLine(command, data, out error); break;
                 case "swap_jobs": Swap.Run(command, data, out error); break;
@@ -397,6 +436,12 @@ namespace ClaudeBridge
                 data["quote"] = R((float)(length * UpkeepRate(width, style) * Budget.ROAD_COST * (bridge ? Budget.BRIDGE_COST : 1)));
                 return;
             }
+            if (command["maxCost"] != null)
+            {
+                bool high = NeedsBridge(start, startHandle, endHandle, end, out float way, out float _);
+                double price = way * UpkeepRate(width, style) * Budget.ROAD_COST * (high ? Budget.BRIDGE_COST : 1);
+                if (price > (double)command["maxCost"]) { error = "It costs " + Math.Round(price) + ", more than maxCost."; return; }
+            }
             if (!SGModEdit.TryAddRoad(start, startHandle, endHandle, end, width, (byte)style, out SGModEdit.Road added, out error)) return;
             Vector3 middle = SGModEdit.PointOn(added, 0.5f);
             SGModEdit.Commit();
@@ -417,7 +462,7 @@ namespace ClaudeBridge
         void RestoreStops(JObject command, Dictionary<string, object> data)
         {
             if (!Transit.Waiting) return;
-            bool mayBorrow = !mod.settings.chargeBudget || ((bool?)command["allowLoan"] ?? false);
+            bool mayBorrow = !mod.Charges || ((bool?)command["allowLoan"] ?? false);
             double cost = City.Try("bus stops", () => Transit.Restore(Budget._.balance, mayBorrow, data));
             if (cost <= 0) return;
             data["busStopCost"] = Math.Round(cost, 2);
@@ -426,7 +471,7 @@ namespace ClaudeBridge
             data["cost"] = Math.Round(road + cost, 2);
         }
 
-        static double UpkeepRate(int width, int style)
+        public static double UpkeepRate(int width, int style)
         {
             return RoadManager._.GetRoadUpkeepRate(RoadTool._.roadDesigner.RoadMeshToRoadData((byte)style, width / 2));
         }
@@ -435,7 +480,7 @@ namespace ClaudeBridge
         // A road that hangs over the ground is priced as the bridge the game will make of it
         string Unaffordable(JObject command, Vector3 a, Vector3 b, Vector3 c, Vector3 d, double rate)
         {
-            if (!mod.settings.chargeBudget || ((bool?)command["allowLoan"] ?? false)) return null;
+            if (!mod.Charges || ((bool?)command["allowLoan"] ?? false)) return null;
             bool bridge = NeedsBridge(a, b, c, d, out float length, out float _);
             double cost = length * rate * Budget.ROAD_COST * (bridge ? Budget.BRIDGE_COST : 1);
             if (cost <= Budget._.balance) return null;
@@ -443,7 +488,7 @@ namespace ClaudeBridge
         }
 
         // High above the ground or over water. Lengths in metres
-        static bool NeedsBridge(Vector3 a, Vector3 b, Vector3 c, Vector3 d, out float length, out float overWater)
+        public static bool NeedsBridge(Vector3 a, Vector3 b, Vector3 c, Vector3 d, out float length, out float overWater)
         {
             length = overWater = 0;
             bool high = false;
@@ -492,7 +537,7 @@ namespace ClaudeBridge
             SGModEdit.Commit();
         }
 
-        bool MayBorrow(JObject command) => !mod.settings.chargeBudget || ((bool?)command["allowLoan"] ?? false);
+        bool MayBorrow(JObject command) => !mod.Charges || ((bool?)command["allowLoan"] ?? false);
 
         void StartZoning(JObject command, Dictionary<string, object> data, bool row, out string error)
         {
@@ -509,14 +554,14 @@ namespace ClaudeBridge
         void ChangeRoad(JObject command, Dictionary<string, object> data, out string error)
         {
             if (!FindRoad(command, out SGModEdit.Road road, out error)) return;
-            Begin(new RoadChangeJob(command, data, road.spline, !mod.settings.chargeBudget || ((bool?)command["allowLoan"] ?? false)));
+            Begin(new RoadChangeJob(command, data, road.spline, !mod.Charges || ((bool?)command["allowLoan"] ?? false)));
         }
 
         // Null when the price is fine. The price of a demolition can be below zero: the game gives part of a road or service back
         string TooExpensive(JObject command, double cost)
         {
             if (cost > ((double?)command["maxCost"] ?? double.MaxValue)) return "It costs " + Math.Round(cost) + ", more than maxCost.";
-            if (cost <= Math.Max(0, Budget._.balance) || !mod.settings.chargeBudget || ((bool?)command["allowLoan"] ?? false)) return null;
+            if (cost <= Math.Max(0, Budget._.balance) || !mod.Charges || ((bool?)command["allowLoan"] ?? false)) return null;
             return "It costs " + Math.Round(cost) + " and the city has " + Math.Round(Budget._.balance) + ". Set allowLoan to borrow the rest.";
         }
 
@@ -537,7 +582,7 @@ namespace ClaudeBridge
         void ChargeJob(double cost, Dictionary<string, object> data)
         {
             data["cost"] = Math.Round(cost, 2);
-            if (mod.settings.chargeBudget) spent += cost;
+            if (mod.Charges) spent += cost;
             else Budget._.Charge(-cost);
         }
 
@@ -575,7 +620,7 @@ namespace ClaudeBridge
             if (SGModEdit.TryRemoveLot(nearest, out error)) Charge(cost, data);
         }
 
-        LotUnit LotAt(JObject command)
+        public LotUnit LotAt(JObject command)
         {
             Vector3 at = Point(command["at"], "at", 0);
             LotUnit nearest = null;
@@ -595,7 +640,7 @@ namespace ClaudeBridge
         void AddProps(JObject command, Dictionary<string, object> data, out string error)
         {
             JArray points = command["points"] as JArray ?? new JArray(command["at"]);
-            bool mayBorrow = !mod.settings.chargeBudget || ((bool?)command["allowLoan"] ?? false);
+            bool mayBorrow = !mod.Charges || ((bool?)command["allowLoan"] ?? false);
             int placed = Props.Add(command, points.Select(point => Point(point, "points", null)).ToList(), Budget._.balance, mayBorrow, data, out error);
             if (placed > 0) Charge(Props.Cost(placed), data);
         }
@@ -604,7 +649,7 @@ namespace ClaudeBridge
         {
             JArray stops = command["stops"] as JArray;
             if (stops == null) { error = "stops must be a list of points [x, z]."; return; }
-            bool mayBorrow = !mod.settings.chargeBudget || ((bool?)command["allowLoan"] ?? false);
+            bool mayBorrow = !mod.Charges || ((bool?)command["allowLoan"] ?? false);
             double cost = Transit.AddLine(command, stops.Select(stop => Point(stop, "stops", null)).ToList(), Budget._.balance, mayBorrow, data, out error);
             if (cost > 0) Charge(cost, data);
         }
@@ -668,7 +713,7 @@ namespace ClaudeBridge
         void Charge(double cost, Dictionary<string, object> data)
         {
             data["cost"] = Math.Round(cost, 2);
-            if (!mod.settings.chargeBudget) return;
+            if (!mod.Charges) return;
             Budget._.Charge(cost);
             spent += cost;
         }
@@ -687,7 +732,7 @@ namespace ClaudeBridge
 
         static bool Has(JToken token) => token != null && token.Type != JTokenType.Null;
 
-        static Vector3 Point(JToken token, string name, float? height)
+        public static Vector3 Point(JToken token, string name, float? height)
         {
             JArray array = token as JArray;
             if (array == null || (array.Count != 2 && array.Count != 3)) throw new ArgumentException(name + " must be [x, z] or [x, y, z].");
@@ -698,7 +743,7 @@ namespace ClaudeBridge
         }
 
         // An [x, z] road end takes the height of the junction or road it lands on, so that it connects there
-        static Vector3 Anchor(JToken token, string name)
+        public static Vector3 Anchor(JToken token, string name)
         {
             Vector3 point = Point(token, name, null);
             if (((JArray)token).Count == 3) return point;
@@ -812,7 +857,7 @@ namespace ClaudeBridge
             {
                 protocol = 1, bridgeVersion = BridgeMod.Version, trafficHistory = Traffic.History.FileName, history = CityHistory.FileName, trafficTick = Traffic.Tick, people = City.Try("people", Traffic.ExportPeople), lastSave = SaveJob.last, shoppersKeptInside = Loading.parked, city, exportedAtUtc = DateTime.UtcNow.ToString("o"), gameVersion = world.version,
                 month = world.totalMonths, world.day,
-                acceptsCommands = mod.settings.acceptCommands, chargesBudget = mod.settings.chargeBudget,
+                acceptsCommands = mod.settings.acceptCommands, chargesBudget = mod.Charges, fairPlay = new { on = mod.settings.fairPlay, refuses = mod.settings.fairPlay ? FairPlay.refused.ToArray() : new string[0], lastSettlement = FairPlay.settled, settledMonth = FairPlay.settledMonth }, diary = Diary.FileName,
                 stats = new
                 {
                     world.population, world.activeWorkforce, world.unemployedWorkforce, world.businessJobs, world.businessWorkers,

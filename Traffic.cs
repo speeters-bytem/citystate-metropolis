@@ -248,6 +248,38 @@ namespace ClaudeBridge
         static bool CarLane(int lane) => lane < TrafficManager.allNodes.Length && TrafficManager.allNodes[lane].exists && TrafficManager.allNodes[lane].commute == 0 && TrafficManager.allNodes[lane].Arrives;
         static int Lanes(int road, int side) => Enumerable.Range(road * NodesPerRoad + (side == 0 ? 5 : 10), 5).Count(CarLane);
 
+        public const float NewRoadLane = 14.5f;             // Cars a minute per lane at lights with one other busy phase: Capacity(1, 25, {25}) rounded down
+        public const float FreePerLane = FreeLane;
+
+        // How full the busiest direction of a road is; null when there is no such road any more
+        public static double? LoadAt(float[] middle)
+        {
+            Road road = roads.Values.FirstOrDefault(one => Math.Abs(one.middle.x - middle[0]) < 3 && Math.Abs(one.middle.z - middle[1]) < 3);
+            return road?.to.Where(to => to.lanes > 0).Select(to => (double?)(to.arriving / (to.capacity ?? to.lanes * NewRoadLane))).Max();
+        }
+
+        // The roads with their counted cars, for the planner. nodes: the place of each junction in the net
+        public static RoadNet Net(Dictionary<int, int> nodes)
+        {
+            RoadNet net = new RoadNet();
+            for (int i = 0; i < SGModEdit.JunctionSlots; i++)
+                if (SGModEdit.TryGetJunction(i, out SGModEdit.Junction junction)) { nodes[i] = net.nodes.Count; net.nodes.Add(new[] { junction.center.x, junction.center.z }); }
+            foreach (KeyValuePair<int, Road> pair in roads)
+            {
+                if (!SGModEdit.TryGetRoad(pair.Key, out SGModEdit.Road road) || !nodes.TryGetValue(road.startJunction, out int start) || !nodes.TryGetValue(road.endJunction, out int end)) continue;
+                for (int side = 0; side < 2; side++)
+                {
+                    Direction to = pair.Value.to[side];
+                    if (to.lanes == 0) continue;
+                    string key = pair.Value.key + " " + side;
+                    // Unknown at a stop or yield sign: taken as at lights
+                    net.edges.Add(new RoadNet.Edge { from = side == 0 ? end : start, to = side == 0 ? start : end, length = Mathf.Max(1, pair.Value.length), lanes = to.lanes, capacity = to.capacity ?? to.lanes * NewRoadLane,
+                        arriving = to.samples < Enough ? 0 : to.arriving, key = key, old = key, at = new[] { pair.Value.middle.x, pair.Value.middle.z } });
+                }
+            }
+            return net;
+        }
+
         static double Round(float value) => Math.Round(value, 2);
 
         // ---------------------------------------------------------------- People

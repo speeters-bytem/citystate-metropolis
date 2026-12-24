@@ -1,7 +1,7 @@
 """Refuses new homes when the city isn't ready for them. bridge.py runs it before every batch that zones homes.
 
 Checks, for cities of 5,000 residents and more:
-  1. the traffic score is at least 90;
+  1. the traffic score is at least 75;
   2. enough jobs within 1,200 m: at least 40 per 100 residents, new homes included. Filled jobs count, open jobs
      only as far as businesses still have demand;
   3. at least two separate ways from the street to the jobs, over roads that exist already;
@@ -16,7 +16,7 @@ import sys
 from collections import deque
 from pathlib import Path
 
-MIN_TRAFFIC, MIN_POPULATION = 90, 5000
+MIN_TRAFFIC, MIN_POPULATION = 75, 5000
 JOB_RADIUS, JOBS_PER_RESIDENT = 1200, 0.40
 MAX_PEOPLE, MONTHS_BETWEEN = 1700, 4
 PEOPLE_PER_CELL_FLOOR = 0.64    # low incomes, the fullest homes

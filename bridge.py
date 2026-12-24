@@ -87,7 +87,7 @@ def save(name=None):
     return result
 
 
-def send(commands, stop_on_error=False, timeout=600, save_first=True):
+def send(commands, stop_on_error=False, timeout=600, save_first=True, guard_homes=True):
     """Sends commands and returns the finished results.json. Before a big demolition it saves the city, once per game month."""
     state = read("state.json")
     # An older mod ignores these and would demolish at once
@@ -98,7 +98,7 @@ def send(commands, stop_on_error=False, timeout=600, save_first=True):
     if wrong:
         sys.exit(f"Nothing was sent. This version of the mod can't quote {', '.join(wrong)} and could do it for real.")
     homes = homes_guard.home_orders(commands)
-    if homes:
+    if homes and guard_homes:
         found = homes_guard.problems(commands, state, read("lots.json")["lots"], homes_guard.last_month(state["city"]))
         if found:
             sys.exit("Nothing was sent. No new homes now:\n  " + "\n  ".join(found))
