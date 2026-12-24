@@ -8,6 +8,11 @@
 
 - Press G in the game to ask an AI assistant what to do next, what to do at the place under the mouse, or a question of your own. The answer appears in the same window, with spots marked on the ground, and you build it yourself. It works with "Accept commands" off. An assistant must be running `python guide.py wait`. See [GUIDE.md](GUIDE.md). This has worked in the game. The option "Guide: ask the AI for advice in the game" turns it off.
 
+**Known problems in the guide window**, to be fixed in the next version
+
+- It gets in the way of zooming, and of the caption that explains what is being built.
+- The marks on the ground stay after you close the window. They go away with the next answer that has no marks.
+
 **For game version 2.0**
 
 - Reading the city, saving and the sovereign fund have worked on 2.0. Earlier versions of the mod cannot export a city there.

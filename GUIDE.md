@@ -25,6 +25,8 @@ The player presses G (it can be changed in Settings > Input) and asks in the win
 3. Start `wait` again at once. Without it nobody hears the player. It also stops when the session that runs it ends: start it again in the next session, and tell the player when you stop listening. A question asked in between is still picked up, as long as the same city stays loaded.
 4. When a step should have worked after some months, look again and say honestly whether it did.
 
+**Known problems in 0.17**, to be fixed in the next version: the window gets in the way of zooming and of the caption at the bottom of the screen, and the marks stay on the ground after it is closed. An answer without `--at` takes the marks away.
+
 ## The loop, in a chat
 
 Without the window (mod before the guide was added), or when the player prefers it:
